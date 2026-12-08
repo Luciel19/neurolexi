@@ -1,0 +1,1720 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NeuroLexi AR - Tarjetas de Aprendizaje</title>
+<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+<style>
+:root{--bg:#F6F1FF;--primary:#7E57C2;--card:#fff;--text:#3B2A5C;--accent:#7A58BF;--alt:#B24FA3;--tint:#EADFFB}
+body.theme-verde { --bg:#F0F9F4; --primary:#2E933C; --accent:#27AE60; --alt:#2ECC71; --tint:#E1F5E6; }
+body.theme-naranja { --bg:#FFF8F0; --primary:#C0550F; --accent:#A3470C; --alt:#F39C12; --tint:#FDEBD0; }
+body.theme-azul { --bg:#F0F4F8; --primary:#2980B9; --accent:#1B4F72; --alt:#3498DB; --tint:#EBF5FB; }
+body.theme-rosa { --bg:#FDF2F4; --primary:#E84393; --accent:#C2185B; --alt:#FF6B81; --tint:#FADBD8; }
+
+*{box-sizing:border-box;font-family:'Segoe UI',Roboto,sans-serif;margin:0;padding:0;user-select:none}
+body{background:var(--bg);color:var(--text);display:flex;flex-direction:column;align-items:center;min-height:100vh;transition:background .3s;width:100%;overflow-x:hidden}
+
+header{width:100%;background:var(--primary);color:#fff;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 4px 10px rgba(0,0,0,.1);transition:background .3s;position:relative;z-index:50}
+.header-title{font-size:1.5rem;font-weight:bold;cursor:pointer}
+.stats{display:flex;gap:8px;font-weight:bold;font-size:.9rem;align-items:center;position:relative;flex-wrap:wrap;justify-content:flex-end}
+.badge{background:rgba(255,255,255,.25);padding:6px 12px;border-radius:20px;cursor:pointer;white-space:nowrap}
+
+.dropdown-menu {
+  display:none;
+  position:absolute;
+  top:45px;
+  right:0;
+  background:var(--card);
+  color:var(--text);
+  border-radius:14px;
+  box-shadow:0 10px 25px rgba(0,0,0,0.25);
+  width:220px;
+  overflow:hidden;
+  z-index:100;
+  border:2px solid var(--tint);
+}
+.dropdown-menu div {
+  padding:12px 16px;
+  cursor:pointer;
+  font-weight:600;
+  font-size:.95rem;
+  border-bottom:1px solid var(--tint);
+  transition:background .2s;
+}
+.dropdown-menu div:hover {
+  background:var(--tint);
+  color:var(--primary);
+}
+.dropdown-menu div:last-child {
+  border-bottom:none;
+}
+
+main{width:100%;max-width:520px;padding:15px;display:flex;flex-direction:column;align-items:center;gap:14px;margin:0 auto}
+.progress{width:100%;height:12px;background:#E5E5E5;border-radius:10px;overflow:hidden}
+.progress div{height:100%;width:0;background:var(--primary);border-radius:10px;transition:width .5s}
+
+.mascot{display:flex;align-items:center;gap:10px;width:100%}
+.mascot-face{font-size:2.4rem;animation:float 2s ease-in-out infinite;flex-shrink:0}
+.bubble{position:relative;background:var(--card);border:2px solid var(--tint);border-radius:16px;padding:10px 14px;font-weight:bold;flex:1;min-height:48px;display:flex;align-items:center;color:var(--text);word-break:break-word}
+.bubble::before{content:"";position:absolute;left:-9px;top:18px;border:8px solid transparent;border-right-color:var(--tint);border-left:0}
+.bubble.good{border-color:#2ED573;background:#EAFBF1;color:#1E8E4E}
+.bubble.bad{border-color:#FF9F43;background:#FFF5EA;color:#B86200}
+
+.selector{display:flex;gap:8px;width:100%;overflow-x:auto;padding-bottom:5px;scrollbar-width:thin}
+.sel{background:var(--card);border:2px solid var(--tint);padding:8px 14px;border-radius:12px;font-weight:bold;cursor:pointer;white-space:nowrap;flex-shrink:0;position:relative;color:var(--text)}
+.sel.active{border-color:var(--primary);background:var(--tint)}
+.sel.done::after{content:"⭐";position:absolute;top:-8px;right:-6px;font-size:.9rem}
+
+.viewer{width:100%;height:260px;background:var(--card);border-radius:20px;box-shadow:0 8px 20px rgba(0,0,0,.06);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;position:relative;overflow:hidden}
+.viewer .art{font-size:8rem;line-height:1;transition:transform .2s;display:flex;align-items:center;justify-content:center}
+.viewer .art img{max-width:100%;max-height:180px;object-fit:contain}
+.viewer .art svg{width:150px;height:150px}
+
+.viewer .hint{position:absolute;bottom:10px;font-size:1.4rem;animation:float 1.5s ease-in-out infinite}
+
+.art.wiggle{animation:wiggle .6s}
+.art.jump{animation:jump .7s}
+@keyframes wiggle{0%,100%{transform:rotate(0)}25%{transform:rotate(-12deg) scale(1.1)}75%{transform:rotate(12deg) scale(1.1)}}
+@keyframes jump{0%,100%{transform:translateY(0)}40%{transform:translateY(-40px) scale(1.15)}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+
+.syl-card{background:var(--card);width:100%;padding:15px 20px;border-radius:20px;box-shadow:0 8px 20px rgba(0,0,0,.06);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.syls{font-size:1.8rem;font-weight:800;letter-spacing:2px;display:flex;gap:4px;flex-wrap:wrap;justify-content:center;flex:1}
+.syl{padding:2px 6px;border-radius:8px;transition:all .2s;cursor:pointer}
+.syl.on{background:#FFD166;transform:scale(1.15);color:#000}
+.syl:nth-child(odd){color:var(--accent)}.syl:nth-child(even){color:var(--alt)}
+
+.circle{width:55px;height:55px;border-radius:50%;border:none;background:var(--primary);color:#fff;font-size:1.5rem;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 10px rgba(0,0,0,.15);flex-shrink:0}
+.circle:active{transform:scale(.92)}
+.mic{background:var(--accent)}
+.mic.listening{animation:pulse 1s infinite;background:#FF6B81}
+@keyframes pulse{50%{transform:scale(1.15)}}
+
+.nav{display:flex;gap:10px;width:100%}
+.nav button{flex:1;padding:14px;border:none;border-radius:14px;font-size:1.05rem;font-weight:bold;color:#fff;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.12)}
+.prev{background:var(--primary);opacity:.75;flex:.6!important}
+.next{background:var(--accent)}
+.next.ready{animation:bounce .6s infinite alternate;box-shadow:0 0 0 4px rgba(46,213,115,.35)}
+@keyframes bounce{to{transform:translateY(-5px)}}
+
+.fallback{display:flex;width:100%;gap:8px}
+.fallback input{flex:1;padding:12px;border:2px solid var(--tint);border-radius:12px;font-size:1rem;user-select:text;background:var(--card);color:var(--text)}
+.fallback button{padding:12px 16px;border:none;border-radius:12px;background:var(--accent);color:#fff;font-weight:bold;cursor:pointer}
+
+.desc{background:var(--card);width:100%;padding:15px;border-radius:18px;box-shadow:0 8px 20px rgba(0,0,0,.06);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.desc p{font-size:.95rem;line-height:1.4;flex:1;color:var(--text);min-width:180px}
+
+#ar-modal{display:none;position:fixed;inset:0;background:rgba(40,25,70,.85);z-index:150;align-items:center;justify-content:center;padding:16px}
+.qr-box{width:100%;max-width:360px;background:var(--card);color:var(--text);padding:22px;border-radius:20px;text-align:center;box-shadow:0 15px 35px rgba(0,0,0,0.3);position:relative}
+#mv{width:100%;height:min(55vh,350px);background:radial-gradient(circle at 50% 35%,var(--accent),var(--primary));border-radius:16px;--poster-color:transparent}
+.ar-btn{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);padding:12px 18px;border:none;border-radius:14px;background:var(--primary);color:#fff;font-weight:bold;cursor:pointer}
+
+#login{display:none;position:fixed;inset:0;background:rgba(31,42,68,.93);z-index:200;align-items:center;justify-content:center;padding:20px}
+.lg-box{width:100%;max-width:380px;background:#fff;border-radius:20px;padding:24px;display:flex;flex-direction:column;gap:12px;text-align:center;max-height:92vh;overflow-y:auto;color:#3B2A5C}
+.lg-box input[type=text],.lg-box input[type=email],.lg-box input[type=password]{width:100%;box-sizing:border-box;padding:12px;border:2px solid #E5E5E5;border-radius:12px;font-size:1rem;user-select:text}
+.lg-box button{padding:14px;border:none;border-radius:14px;background:var(--primary);color:#fff;font-weight:bold;font-size:1.05rem;cursor:pointer}
+#lg-msg{min-height:20px;font-size:.9rem;font-weight:bold;color:#B86200}
+
+.pg{width:100%;max-width:520px;padding:15px;display:none;flex-direction:column;align-items:center;gap:14px;margin:0 auto}
+.pg.on{display:flex}
+body.splash header{display:none}
+#badge-time,#badge-stars{display:none}
+body.show-actividad #badge-time,body.show-actividad #badge-stars{display:inline-flex;align-items:center;gap:4px}
+h2{font-size:1.4rem;text-align:center;word-break:break-word}
+.card{width:100%;background:var(--card);border-radius:20px;box-shadow:0 8px 20px rgba(80,50,140,.08);padding:16px;text-align:center}
+.big,.soft{width:100%;padding:16px;border:none;border-radius:16px;font-size:1.15rem;font-weight:bold;cursor:pointer;background:var(--primary);color:#fff;box-shadow:0 4px 12px rgba(80,50,140,.2)}
+.soft{background:var(--card);color:var(--primary);border:2px solid var(--tint);box-shadow:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;width:100%}
+.tile{background:var(--card);border-radius:16px;padding:8px;text-align:center;cursor:pointer;position:relative;box-shadow:0 4px 12px rgba(80,50,140,.08);font-weight:bold;color:var(--text)}
+.tile img{width:100%;height:100px;object-fit:cover;border-radius:12px}
+.tile .st{position:absolute;top:4px;right:6px}
+.catc{display:flex;align-items:center;gap:14px;text-align:left;cursor:pointer;flex-wrap:wrap}
+.catc .e{font-size:2.6rem}.catc small{display:block;color:var(--text);opacity:.7;font-weight:normal}
+.back{align-self:flex-start;border:none;background:none;color:var(--primary);font-weight:bold;font-size:1rem;cursor:pointer}
+.ar{width:100%;padding:12px;border:none;border-radius:14px;background:var(--primary);color:#fff;font-weight:bold;font-size:1rem;cursor:pointer;box-shadow:0 4px 10px rgba(0,0,0,.15)}
+.ar:disabled{opacity:.55;cursor:default}
+
+.colL,.colR{display:flex;flex-direction:column;gap:14px;width:100%}
+.mascot{position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0}
+
+#quien{display:none;position:fixed;inset:0;background:rgba(40,25,70,.85);z-index:160;align-items:center;justify-content:center;padding:16px}
+.mc{aspect-ratio:1/1;background:var(--primary);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:1.8rem;cursor:pointer;overflow:hidden;color:#fff;border:2px solid transparent}
+.mc .fr{display:none;width:100%;height:100%;align-items:center;justify-content:center;text-align:center;font-weight:bold;font-size:.95rem;padding:3px;color:#3B2A5C;background:#fff}
+.mc.up .fr,.mc.ok .fr{display:flex}.mc.up .bk,.mc.ok .bk{display:none}
+.mc.ok{border-color:#8E6BD0;opacity:.8}.mc .fr img{width:100%;height:100%;object-fit:cover!important;max-height:none!important;border-radius:0!important}
+
+#nino{display:none;position:fixed;inset:0;background:rgba(40,25,70,.85);z-index:170;align-items:center;justify-content:center;padding:16px}
+#nino input,#nino select{width:100%;box-sizing:border-box;padding:11px;border:2px solid #E5E5E5;border-radius:12px;font-size:.98rem;user-select:text;background:#fff;color:#3B2A5C}
+.avb{width:44px;height:44px;border-radius:12px;border:2px solid #E5E5E5;background:#fff;font-size:1.5rem;padding:0;cursor:pointer}
+.avb.on{border-color:var(--primary);background:var(--tint);box-shadow:0 0 0 2px var(--primary)}
+.hL,.hR{display:flex;flex-direction:column;gap:14px;width:100%}
+
+@media(min-width:900px){
+  #s-home.pg{max-width:1000px}
+  #s-home.on{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+  .hR .big{padding:24px;font-size:1.4rem}
+}
+
+.theme-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:8px;width:100%;margin-top:8px}
+.theme-btn{background:var(--card);border:2px solid var(--tint);padding:10px 6px;border-radius:14px;font-weight:bold;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:.9rem;color:var(--text);transition:all .2s}
+.theme-btn:hover{border-color:var(--primary);background:var(--tint)}
+
+.dropdown-menu{max-width:calc(100vw - 24px)}
+#cat-list{width:100%}
+#m-grid{margin:0 auto}
+@media(min-width:900px){
+  main#s-tarjeta.pg{max-width:1000px}
+  main#s-tarjeta.on{display:grid;grid-template-columns:1fr 1fr;column-gap:20px;row-gap:12px;align-items:start}
+  main#s-tarjeta>.back,main#s-tarjeta>.progress,main#s-tarjeta>.mascot{grid-column:1/-1}
+  main#s-tarjeta .viewer{height:300px}
+  #s-cat.pg,#s-lista.pg,#s-memo.pg,#s-adivina.pg,#s-sopa.pg,#s-perfil.pg,#s-datos.pg,#s-config.pg,#s-acerca.pg{max-width:1000px}
+  #cat-list{display:grid!important;grid-template-columns:repeat(3,1fr)}
+  #s-config.on{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+  #s-config.on>h2,#s-config.on>button{grid-column:1/-1}
+  #s-config.on .cfg-col{display:flex;flex-direction:column;gap:16px;width:100%}
+  #m-grid{max-width:min(100%,calc((100vh - 300px)*1.5))}
+}
+@media(min-width:900px) and (max-height:700px){
+  #s-home .card{padding:10px}#h-av{font-size:2.2rem!important}#h-racha div{font-size:1.6rem!important}
+  main#s-tarjeta .viewer{height:240px}
+}
+@media(max-width:600px){
+  header{padding:10px 12px}.header-title{font-size:1.2rem}
+  .syls{font-size:1.5rem}.nav button{padding:12px 8px;font-size:.95rem}
+  #s-adivina #a-grid{gap:8px}
+}
+@media(max-width:380px){.badge{padding:5px 8px;font-size:.8rem}.syls{font-size:1.3rem}}
+
+.viewer{padding-bottom:30px;box-sizing:border-box}
+main#s-tarjeta>.selector{display:none}
+.logo-img{display:block;margin:0 auto;height:auto;border-radius:22px;mix-blend-mode:multiply}
+.dp-sel{padding:8px 10px;border:2px solid var(--tint);border-radius:10px;background:#fff;font-size:.95rem;color:var(--text)}
+.dp-tab{width:100%;border-collapse:collapse;font-size:.85rem}
+.dp-tab th{position:sticky;top:0;background:#fff;text-align:left;color:#7a6a99;padding:6px 8px;white-space:nowrap}
+.dp-tab td{padding:6px 8px;border-top:1px solid var(--tint);white-space:nowrap}
+
+.sopa-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;width:100%;max-width:440px;margin:10px auto}
+.sopa-cell{aspect-ratio:1/1;border:2px solid var(--tint);border-radius:10px;background:var(--card);color:var(--text);font-weight:800;font-size:1.05rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s}
+.sopa-cell.sel{background:var(--tint);border-color:var(--primary);transform:scale(1.05)}
+.sopa-cell.found{background:#2ED573;color:#fff;border-color:#2ED573}
+.sopa-words{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px}
+.sopa-tag{padding:6px 12px;border-radius:999px;background:var(--tint);font-weight:bold;font-size:.9rem}
+.sopa-tag.done{background:#EAFBF1;color:#1E8E4E;text-decoration:line-through}
+
+.garden-card{padding:12px;overflow:hidden}
+.garden-card svg{width:100%;height:150px;display:block;border-radius:14px}
+.gatito-anim{animation:gatito-jugar 6s ease-in-out infinite}
+@keyframes gatito-jugar{
+  0%,100%{transform:translate(165px,66px) scaleX(1)}
+  25%{transform:translate(182px,58px) scaleX(1)}
+  50%{transform:translate(150px,66px) scaleX(-1)}
+  75%{transform:translate(135px,58px) scaleX(-1)}
+}
+</style>
+<link rel="icon" href="fotos/logo.png">
+</head>
+<body class="splash" onclick="cerrarMenuFuera(event)">
+<header>
+  <div class="header-title" onclick="ir('s-home')" style="cursor:pointer">🧩 NeuroLexi</div>
+  <div class="stats">
+    <div class="badge" id="badge-time" title="Tiempo en esta tarjeta">⏱️ <span id="time">00:00</span></div>
+    <div class="badge" id="badge-stars">⭐ <span id="stars">0</span>/<span id="total">24</span></div>
+    <div class="badge" id="who" title="Menu de cuenta" onclick="toggleMenu(event)" style="cursor:pointer">👤 ▾</div>
+
+    <div class="dropdown-menu" id="account-dropdown">
+      <div onclick="ir('s-home')">🏠 Inicio</div>
+      <div onclick="abrirQuien()">👥 Perfiles</div>
+      <div onclick="ir('s-datos')">📊 Datos</div>
+      <div onclick="ir('s-config')">⚙️ Configuracion</div>
+      <div onclick="ir('s-acerca')">ℹ️ Acerca de la aplicacion</div>
+      <div onclick="cerrarSesion()" style="color:#C0392B">🚪 Cerrar sesion</div>
+    </div>
+  </div>
+</header>
+
+<section class="pg on" id="s-splash" style="justify-content:center;min-height:85vh;text-align:center">
+  <img class="logo-img" src="fotos/logo.png" alt="" data-h="splash-h1" data-size="6rem" onload="logoOk(this)" onerror="logoFallo(this)" style="width:min(340px,75vw);animation:float 2s ease-in-out infinite">
+  <h1 id="splash-h1" style="font-size:2.4rem;color:var(--primary)">NeuroLexi</h1>
+  <p style="font-size:1.1rem">Aprende los animales jugando</p>
+  <button class="big" onclick="empezar()">¡Empezar! 🚀</button>
+</section>
+
+<section class="pg" id="s-home">
+  <div class="hL">
+    <div class="card" style="cursor:pointer" onclick="verPerfil(activo)"><div id="h-av" style="font-size:3.2rem">🦉</div><h2 id="h-hola"></h2><small id="h-cuenta" style="color:#7a6a99"></small><br><small style="color:var(--primary);font-weight:bold">Ver perfil del niño</small></div>
+    <div class="card" id="h-racha"></div>
+    <div class="card" id="h-stats"></div>
+    <div class="card" id="h-dato" style="text-align:left"></div>
+  </div>
+  <div class="hR">
+    <button class="big" onclick="ir('s-cat')">¡A aprender! 🚀</button>
+    <button class="soft" id="btn-crear" style="display:none" onclick="abrirCrear()">🔐 Crear cuenta de adulto para guardar progreso</button>
+    <div style="display:flex;gap:10px;width:100%;flex-wrap:wrap">
+      <button class="soft" style="flex:1;min-width:130px" onclick="ir('s-memo')">🎮 Memorama</button>
+      <button class="soft" style="flex:1;min-width:130px" onclick="iniciarAdivina()">🎧 ¿Quién soy?</button>
+    </div>
+    <button class="soft" onclick="iniciarSopa()">🔤 Sopa de letras</button>
+    <div class="card garden-card">
+      <svg viewBox="0 0 320 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M0 78 Q80 60 165 76 T320 72 L320 140 L0 140 Z" fill="#B5DF8C"/>
+        <path d="M0 94 Q95 78 190 94 T320 90 L320 140 L0 140 Z" fill="#92CC67"/>
+        <g fill="#FF8FA3"><circle cx="38" cy="84" r="6"/><circle cx="50" cy="84" r="6"/><circle cx="44" cy="78" r="6"/><circle cx="44" cy="90" r="6"/><circle cx="44" cy="84" r="4" fill="#FFD166"/></g>
+        <g fill="#74B9FF"><circle cx="96" cy="108" r="5"/><circle cx="106" cy="108" r="5"/><circle cx="101" cy="103" r="5"/><circle cx="101" cy="113" r="5"/><circle cx="101" cy="108" r="3.5" fill="#FFEAA7"/></g>
+        <g fill="#FF9F43"><circle cx="268" cy="104" r="5.5"/><circle cx="278" cy="104" r="5.5"/><circle cx="273" cy="99" r="5.5"/><circle cx="273" cy="109" r="5.5"/><circle cx="273" cy="104" r="3.5" fill="#FFF3B0"/></g>
+        <g class="gatito-anim">
+          <path d="M36 22 Q50 12 46 26" fill="none" stroke="#E07A22" stroke-width="4" stroke-linecap="round"/>
+          <ellipse cx="22" cy="24" rx="14" ry="10" fill="#F2994A"/>
+          <ellipse cx="22" cy="26" rx="8" ry="6" fill="#FDE6C4"/>
+          <circle cx="8" cy="15" r="10" fill="#F2994A"/>
+          <polygon points="1,8 5,1 9,8" fill="#F2994A"/>
+          <polygon points="9,8 13,1 16,8" fill="#F2994A"/>
+          <circle cx="5" cy="14" r="1.6" fill="#2D1E12"/>
+          <circle cx="11" cy="14" r="1.6" fill="#2D1E12"/>
+          <polygon points="7,17 9,17 8,19" fill="#E06D75"/>
+          <path d="M12 32 L10 39 M17 33 L17 40 M27 33 L29 40 M32 32 L35 39" stroke="#E07A22" stroke-width="3.5" stroke-linecap="round"/>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section class="pg" id="s-acerca">
+  <h2>ℹ️ Acerca de NeuroLexi</h2>
+  <div class="card" style="text-align:left;line-height:1.6;display:flex;flex-direction:column;gap:10px">
+    <img class="logo-img" src="fotos/logo.png" alt="NeuroLexi" data-emo="🦉🧩" data-size="3rem" onerror="logoFallo(this)" style="width:min(220px,60vw)">
+    <p><b>NeuroLexi AR</b> es una plataforma educativa interactiva diseñada para apoyar el aprendizaje del vocabulario, el reconocimiento de sílabas, la pronunciación mediante voz y la visualización tridimensional en Realidad Aumentada.</p>
+    <p><b>Objetivo pedagógico:</b> Facilitar la estimulación cognitiva y el desarrollo del lenguaje en un entorno lúdico, accesible y visualmente atractivo.</p>
+    <p style="font-size:.85rem;color:#7a6a99;text-align:center;margin-top:10px">Versión 2.8 · Desarrollado para el aprendizaje infantil asistido.</p>
+  </div>
+  <button class="soft" onclick="ir('s-home')">⬅ Inicio</button>
+</section>
+
+<section class="pg" id="s-config">
+  <h2>⚙️ Configuracion</h2>
+
+  <div class="cfg-col">
+    <div class="card" style="text-align:left">
+      <p style="font-weight:bold;margin-bottom:6px">🎨 Elige un color de tema:</p>
+      <div class="theme-grid">
+        <button class="theme-btn" onclick="cambiarTema('')"><span>💜</span> Morado</button>
+        <button class="theme-btn" onclick="cambiarTema('theme-verde')"><span>💚</span> Verde</button>
+        <button class="theme-btn" onclick="cambiarTema('theme-naranja')"><span>🧡</span> Naranja</button>
+        <button class="theme-btn" onclick="cambiarTema('theme-azul')"><span>💙</span> Azul</button>
+        <button class="theme-btn" onclick="cambiarTema('theme-rosa')"><span>💖</span> Rosa</button>
+      </div>
+    </div>
+
+    <div class="card" style="text-align:left">
+      <p style="font-weight:bold;margin-bottom:8px">🔒 Zona de Datos</p>
+      <button class="soft" onclick="borrarTodo()" style="background:#FFF0F0;color:#C0392B;border-color:#F5B7B1;width:100%">🗑️ Borrar datos y cuenta en este dispositivo</button>
+    </div>
+
+    <div class="card" style="text-align:left">
+      <b>🔍 Revisar archivos</b>
+      <p style="font-size:.85rem;color:#7a6a99;margin:6px 0">Comprueba si están los modelos 3D, sonidos y fotos de los 24 animales.</p>
+      <button class="soft" onclick="revisarArchivos()">Revisar ahora</button>
+      <div id="rv-out" style="margin-top:10px;overflow-x:auto"></div>
+    </div>
+  </div>
+
+  <div class="cfg-col">
+    <div class="card" style="text-align:left;display:flex;flex-direction:column;gap:10px">
+      <p style="font-weight:bold">👤 Cuenta del Propietario</p>
+      <div>
+        <label style="font-size:.85rem;color:#7a6a99">Nombre del adulto responsable:</label>
+        <input type="text" id="cfg-nombre" placeholder="Tu nombre" style="width:100%;padding:10px;border:2px solid #E5E5E5;border-radius:10px;margin-top:4px" autocomplete="off">
+      </div>
+      <div>
+        <label style="font-size:.85rem;color:#7a6a99">Correo Gmail:</label>
+        <input type="email" id="cfg-email" placeholder="correo@gmail.com" style="width:100%;padding:10px;border:2px solid #E5E5E5;border-radius:10px;margin-top:4px;margin-bottom:6px" autocomplete="email">
+      </div>
+      <div>
+        <label style="font-size:.85rem;color:#7a6a99">Seguridad y Contraseña:</label>
+        <input type="password" id="cfg-pw-ant" placeholder="Contraseña anterior requerida para cambiar" style="width:100%;padding:10px;border:2px solid #E5E5E5;border-radius:10px;margin-top:4px;margin-bottom:6px" autocomplete="current-password">
+        <input type="password" id="cfg-pw-nueva" placeholder="Nueva contraseña con letras numeros y signo" style="width:100%;padding:10px;border:2px solid #E5E5E5;border-radius:10px" autocomplete="new-password">
+        <small style="color:#7a6a99;font-size:.75rem">Debe incluir al menos una letra, un número y un símbolo.</small>
+      </div>
+      <button class="big" onclick="guardarConfigPerfil()" style="margin-top:6px;padding:12px;font-size:1rem">💾 Guardar cambios de cuenta</button>
+    </div>
+
+    <div class="card" style="text-align:left;line-height:1.5" id="cfg-resumen"></div>
+  </div>
+
+  <button class="soft" onclick="ir('s-home')">⬅ Inicio</button>
+</section>
+
+<section class="pg" id="s-datos">
+  <h2>📊 Datos</h2>
+  <div class="card" style="text-align:left">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+      <p style="font-size:.9rem;color:#7a6a99">Resumen de perfiles infantiles y juegos:</p>
+      <button class="soft" style="padding:8px 12px;font-size:0.9rem;white-space:nowrap" onclick="descargarCSVGeneral()">📥 Descargar CSV General</button>
+    </div>
+    <div id="d-global-list" style="display:flex;flex-direction:column;gap:12px"></div>
+  </div>
+  <div class="card" style="overflow-x:auto"><table id="d-tab" style="width:100%;border-collapse:collapse;font-size:.9rem"></table></div>
+  <div class="card" id="d-prev" style="text-align:left">
+    <b id="dp-tit">📋 Tabla de datos recolectados</b>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+      <select id="dp-vista" class="dp-sel" onchange="pintarPrev()"><option value="tabla">📋 Tabla</option><option value="barras">📊 Barras</option><option value="circular">🥧 Circular</option></select>
+      <select id="dp-metrica" class="dp-sel" onchange="pintarPrev()"></select>
+    </div>
+    <div id="dp-cont" style="overflow-x:auto"></div>
+  </div>
+  <button class="soft" onclick="ir('s-home')">⬅ Inicio</button>
+</section>
+
+<section class="pg" id="s-perfil">
+  <div class="card"><div id="p-av" style="font-size:4rem"></div><h2 id="p-nom"></h2><small id="p-sub" style="color:#7a6a99"></small></div>
+  <div class="card" id="p-stats" style="text-align:left;line-height:1.9"></div>
+  <button class="soft" id="p-edit">✏️ Editar perfil</button>
+  <button class="big" id="p-jugar">▶ Jugar</button>
+  <button class="soft" onclick="ir('s-home')">⬅ Inicio</button>
+</section>
+
+<section class="pg" id="s-adivina">
+  <h2>🎧 ¿Quién soy?</h2>
+  <div class="card" id="a-msg">Escucha el sonido y toca al animal</div>
+  <button class="big" onclick="oirAdivina()">🔊 Escuchar otra vez</button>
+  <div id="a-grid" class="grid" style="grid-template-columns:repeat(3,1fr)"></div>
+  <div id="a-prog" style="font-weight:bold;color:var(--primary)"></div>
+  <button class="soft" onclick="ir('s-home')">⬅ Inicio</button>
+</section>
+
+<section class="pg" id="s-memo">
+  <h2>🎮 Memorama</h2>
+  <div id="m-niv" style="display:flex;gap:8px;width:100%;flex-wrap:wrap"></div>
+  <div class="card" id="m-msg">Elige un nivel: 6, 12, 20 o 24 cartas</div>
+  <div id="m-grid" style="width:100%"></div>
+  <button class="soft" onclick="ir('s-home')">⬅ Inicio</button>
+</section>
+
+<section class="pg" id="s-sopa">
+  <h2>🔤 Sopa de letras</h2>
+  <div class="card" id="sp-msg">Toca la primera y última letra de la palabra, o toca letra por letra</div>
+  <div class="card">
+    <div id="sp-actual" style="font-weight:bold;color:var(--primary);min-height:24px;margin-bottom:6px">Palabra seleccionada: —</div>
+    <div id="sp-grid" class="sopa-grid"></div>
+    <div id="sp-words" class="sopa-words"></div>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+      <button class="soft" style="flex:1;min-width:120px;padding:10px" onclick="limpiarSeleccionSopa()">Limpiar selección</button>
+      <button class="soft" style="flex:1;min-width:120px;padding:10px" onclick="iniciarSopa()">Nueva sopa 🔁</button>
+    </div>
+  </div>
+  <button class="soft" onclick="ir('s-home')">⬅ Inicio</button>
+</section>
+
+<section class="pg" id="s-cat">
+  <h2>¿Qué animales quieres ver?</h2>
+  <div id="cat-list" style="display:flex;flex-direction:column;gap:12px;width:100%"></div>
+  <button class="soft" onclick="ir('s-home')">⬅ Inicio</button>
+</section>
+
+<section class="pg" id="s-lista">
+  <h2 id="l-tit"></h2>
+  <div id="l-grid" class="grid"></div>
+  <button class="soft" onclick="ir('s-cat')">⬅ Categorías</button>
+</section>
+
+<main id="s-tarjeta" class="pg">
+  <button class="back" onclick="ir('s-lista')">⬅ Animales</button>
+  <div class="progress"><div id="bar"></div></div>
+
+  <div class="mascot">
+    <div class="mascot-face" id="mascot">🦉</div>
+    <div class="bubble" id="bubble">¡Hola! Soy Lexi. Toca el animal y descubre cómo se llama.</div>
+  </div>
+
+  <div class="selector" id="selector"></div>
+
+  <div class="colL">
+    <div class="viewer" id="viewer" title="Toca al animal">
+      <div class="art" id="art"></div>
+      <div class="hint">👆</div>
+    </div>
+    <button class="ar" id="btn-ar" onclick="abrirAR()">🧊 Ver en 3D y camara AR</button>
+  </div>
+
+  <div class="colR">
+    <div class="syl-card">
+      <button class="circle mic" id="btn-mic" title="Habla">🎙️</button>
+      <div class="syls" id="syls"></div>
+      <button class="circle" id="btn-syl" title="Escuchar por silabas">🔊</button>
+    </div>
+
+    <div class="fallback" id="fallback">
+      <input id="typed" placeholder="✏️ Escribe el nombre del animal" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button id="btn-typed">Probar</button>
+    </div>
+
+    <div class="nav">
+      <button class="prev" id="btn-prev">⬅️ Atrás</button>
+      <button class="next" id="btn-next">Siguiente ➡️</button>
+    </div>
+
+    <div class="desc">
+      <p id="desc"></p>
+      <button class="circle" style="background:var(--accent)" id="btn-read" title="Escuchar historia">📖</button>
+    </div>
+  </div>
+</main>
+
+<div id="ar-modal">
+  <div class="qr-box">
+    <h3 id="ar-tit">Modelo 3D</h3>
+    <model-viewer id="mv" camera-controls auto-rotate shadow-intensity="1" environment-image="neutral" exposure="1.1" ar ar-modes="webxr scene-viewer quick-look" alt="Modelo 3D del animal">
+      <button slot="ar-button" class="ar-btn">👋 Ver en mi espacio AR</button>
+    </model-viewer>
+    <p id="ar-msg" style="font-size:.85rem;color:#B86200;font-weight:bold;margin-top:6px"></p>
+    <p style="font-size:.85rem;margin-top:8px">Gira el modelo con el dedo o toca el boton AR para abrir la camara.</p>
+    <button style="background:var(--accent);color:#fff;border:none;padding:12px;border-radius:14px;font-weight:bold;width:100%;margin-top:10px;cursor:pointer" onclick="cerrarAR()">Cerrar</button>
+  </div>
+</div>
+
+<div id="login">
+  <div class="lg-box">
+    <img class="logo-img" src="fotos/logo.png" alt="NeuroLexi" data-size="3rem" onerror="logoFallo(this)" style="width:min(200px,60vw)">
+    <h3>¡Hola! Soy Lexi</h3>
+    <button onclick="entrarInvitado()">🎈 Entrar como invitado</button>
+    <p style="font-size:.85rem;color:#7a6a99">o entra con tu cuenta de adulto</p>
+    <div style="display:flex;gap:8px">
+      <button type="button" id="tab-in" style="flex:1;background:var(--tint);color:#3B2A5C;border:2px solid var(--tint)" onclick="setTab('in')">Iniciar sesion</button>
+      <button type="button" id="tab-new" style="flex:1;background:#fff;color:#3B2A5C;border:2px solid var(--tint)" onclick="setTab('new')">Crear cuenta</button>
+    </div>
+    <div id="f-new" style="display:none;flex-direction:column;gap:12px">
+      <div style="display:flex;gap:8px">
+        <button type="button" id="rol-padre" style="flex:1;background:var(--tint);color:#3B2A5C;border:2px solid var(--tint)" onclick="setRol('padre')">👨‍👩‍👧 Padre o tutor</button>
+        <button type="button" id="rol-docente" style="flex:1;background:#fff;color:#3B2A5C;border:2px solid var(--tint)" onclick="setRol('docente')">🧑‍🏫 Docente</button>
+      </div>
+      <input type="text" id="lg-nombre" placeholder="Nombre del adulto responsable" maxlength="30" autocomplete="name">
+    </div>
+    <input type="email" id="lg-email" placeholder="Gmail nombre@gmail.com" autocomplete="email">
+    <div style="position:relative">
+      <input type="password" id="lg-pw" placeholder="Contrasena con letras numeros y signo" autocomplete="current-password">
+      <button type="button" onclick="verPw()" style="position:absolute;right:4px;top:4px;width:auto;background:none;color:var(--primary);box-shadow:none;padding:8px 10px;font-size:1.1rem">👁</button>
+    </div>
+    <input type="password" id="lg-pw2" placeholder="Repite la contrasena" autocomplete="new-password" style="display:none">
+
+    <div style="text-align:right">
+      <button type="button" id="btn-recu" onclick="recuperarGmail()" style="background:none;color:var(--primary);font-size:.85rem;padding:0;box-shadow:none;text-decoration:underline;cursor:pointer">¿Olvidaste tu contraseña? Recuperar por Gmail</button>
+    </div>
+
+    <div id="lg-msg"></div>
+    <button id="lg-go" onclick="enviarAcceso()">Iniciar sesion</button>
+    <button id="lg-x" onclick="document.getElementById('login').style.display='none'" style="display:none;background:#fff;color:var(--primary);border:2px solid var(--tint);box-shadow:none">Volver</button>
+    <p style="font-size:.75rem;color:#7a6a99">Las cuentas se guardan en este dispositivo.</p>
+  </div>
+</div>
+
+<div id="nino">
+  <div class="qr-box">
+    <h3 id="n-tit">Nuevo niño</h3>
+    <input type="text" id="n-nombre" maxlength="30" placeholder="Nombre del niño o niña" autocomplete="off">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;text-align:left">
+      <div>
+        <label style="font-size:.8rem;color:#7a6a99">Edad (años)</label>
+        <input type="number" id="n-edad" min="2" max="15" placeholder="Ej. 6">
+      </div>
+      <div>
+        <label style="font-size:.8rem;color:#7a6a99">Perfil</label>
+        <select id="n-sexo">
+          <option value="no_especificado">Sin especificar</option>
+          <option value="nina">👧 Niña</option>
+          <option value="nino">👦 Niño</option>
+        </select>
+      </div>
+    </div>
+    <p style="margin:12px 0 6px;font-size:.9rem">Elige un avatar divertido</p>
+    <div id="n-av" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-height:140px;overflow-y:auto;padding:4px"></div>
+    <div id="n-msg" style="min-height:20px;font-size:.9rem;font-weight:bold;color:#B86200;margin-top:6px"></div>
+    <button onclick="guardarNino()" style="background:var(--primary);color:#fff;border:none;padding:12px;border-radius:14px;font-weight:bold;width:100%;cursor:pointer">Guardar</button>
+    <button id="n-x" onclick="cerrarNino()" style="background:#fff;color:var(--primary);border:2px solid var(--tint);padding:10px;border-radius:14px;font-weight:bold;width:100%;margin-top:8px;cursor:pointer">Cancelar</button>
+  </div>
+</div>
+
+<div id="quien">
+  <div class="qr-box">
+    <h3>Perfiles</h3>
+    <div id="q-list" style="margin-top:10px"></div>
+    <button onclick="abrirNino(null)" style="width:100%;padding:12px;border:none;border-radius:12px;background:var(--primary);color:#fff;font-weight:bold;cursor:pointer;margin-top:4px">+ Agregar niño o niña</button>
+    <button onclick="cerrarQuien()" style="background:var(--accent);color:#fff;border:none;padding:12px;border-radius:14px;font-weight:bold;width:100%;margin-top:12px;cursor:pointer">Listo</button>
+    <button onclick="cerrarSesion()" style="background:#fff;color:var(--primary);border:2px solid var(--tint);padding:10px;border-radius:14px;font-weight:bold;width:100%;margin-top:8px;cursor:pointer">Cerrar sesion</button>
+    <button onclick="borrarTodo()" style="background:none;color:#a33;border:none;margin-top:8px;font-size:.8rem;cursor:pointer">Borrar datos de este dispositivo</button>
+  </div>
+</div>
+
+<script>
+const REDPANDA_SVG = `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+<circle cx="24" cy="30" r="17" fill="#B7410E"/><circle cx="96" cy="30" r="17" fill="#B7410E"/>
+<circle cx="24" cy="30" r="9" fill="#fff"/><circle cx="96" cy="30" r="9" fill="#fff"/>
+<ellipse cx="60" cy="66" rx="46" ry="42" fill="#D2541B"/>
+<path d="M22 62c4-14 14-22 24-22v22c-8 4-16 6-24 0zM98 62c-4-14-14-22-24-22v22c8 4 16 6 24 0z" fill="#fff" opacity=".9"/>
+<ellipse cx="60" cy="82" rx="26" ry="20" fill="#fff"/>
+<circle cx="42" cy="62" r="6" fill="#222"/><circle cx="78" cy="62" r="6" fill="#222"/>
+<circle cx="44" cy="60" r="2" fill="#fff"/><circle cx="80" cy="60" r="2" fill="#fff"/>
+<path d="M40 70c-3 8-2 14 2 18M80 70c3 8 2 14-2 18" stroke="#7A2A08" stroke-width="3" fill="none" stroke-linecap="round"/>
+<ellipse cx="60" cy="78" rx="9" ry="6" fill="#222"/>
+<path d="M60 84v5M52 92c4 3 12 3 16 0" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`;
+
+const animals = {
+  elefante:{name:"Elefante",emoji:"🐘",syl:["E","le","fan","te"],sound:"¡Prrrrr! El elefante hace barrito con su trompa.",desc:"El elefante es gigante, tiene orejas muy grandes y usa su trompa larga para jugar con agua."},
+  leon:{name:"León",emoji:"🦁",syl:["Le","ón"],sound:"¡Groarrr! Así ruge el león.",desc:"El león tiene una gran melena dorada. Vive en manadas en la sabana y su rugido es muy fuerte."},
+  jirafa:{name:"Jirafa",emoji:"🦒",syl:["Ji","ra","fa"],sound:"¡La jirafa es muy callada y alta!",desc:"La jirafa es muy alta y tiene un cuello larguísimo para comer las hojas más altas de los árboles."},
+  gato:{name:"Gato",emoji:"🐱",syl:["Ga","to"],sound:"¡Miau miau!",desc:"El gato es ágil, le gusta saltar muy alto, acariciar suavemente y hacer miau cuando quiere jugar."},
+  lobo:{name:"Lobo",emoji:"🐺",syl:["Lo","bo"],sound:"¡Auuuuu! Así aúlla el lobo.",desc:"El lobo vive en manadas familiares, es muy astuto y le gusta aullar mirando a la luna llena."},
+  pandarojo:{name:"Panda Rojo",svg:REDPANDA_SVG,syl:["Pan","da","Ro","jo"],sound:"¡El panda rojo hace chirridos suaves!",desc:"El panda rojo tiene una cola muy peluda con anillos, vive en los árboles y le encanta comer bambú."},
+  panda:{name:"Panda",emoji:"🐼",syl:["Pan","da"],sound:"¡Ñam ñam! El panda mastica bambú.",desc:"El oso panda es de colores blanco y negro, muy tranquilo y se pasa el día comiendo brotes tiernos de bambú."},
+  mapache:{name:"Mapache",emoji:"🦝",syl:["Ma","pa","che"],sound:"¡El mapache hace ruiditos y chirridos!",desc:"El mapache tiene una máscara negra en los ojos y una cola anillada. Es muy curioso y listo."},
+  aguila:{name:"Águila",emoji:"🦅",syl:["Á","gui","la"],sound:"¡Kiii kiii! Así grita el águila.",desc:"El águila vuela muy alto en el cielo, tiene una vista increíble y plumas fuertes."},
+  perro:{name:"Perro",emoji:"🐶",syl:["Pe","rro"],sound:"¡Guau guau!",desc:"El perro es un gran amigo. Mueve la cola cuando está feliz y le encanta jugar y correr contigo."},
+  vaca:{name:"Vaca",emoji:"🐮",syl:["Va","ca"],sound:"¡Muuuu! Así hace la vaca.",desc:"La vaca vive en la granja, come pasto y nos da leche para el desayuno."},
+  caballo:{name:"Caballo",emoji:"🐴",syl:["Ca","ba","llo"],sound:"¡Iiiijiii! Así relincha el caballo.",desc:"El caballo es fuerte y veloz. Le encanta galopar por el campo con su larga cola y su crin."},
+  cerdo:{name:"Cerdo",emoji:"🐷",syl:["Cer","do"],sound:"¡Oink oink!",desc:"El cerdo vive en la granja, tiene la nariz redonda y le gusta jugar en el lodo."},
+  oveja:{name:"Oveja",emoji:"🐑",syl:["O","ve","ja"],sound:"¡Beee beee!",desc:"La oveja tiene un abrigo de lana suave y esponjosa, y vive en el campo con su rebaño."},
+  pato:{name:"Pato",emoji:"🦆",syl:["Pa","to"],sound:"¡Cuac cuac!",desc:"El pato nada en el estanque, tiene un pico plano y sus plumas no se mojan."},
+  rana:{name:"Rana",emoji:"🐸",syl:["Ra","na"],sound:"¡Croac croac!",desc:"La rana salta muy lejos, vive cerca del agua y atrapa insectos con su lengua larga."},
+  tigre:{name:"Tigre",emoji:"🐯",syl:["Ti","gre"],sound:"¡Grrrr! Así gruñe el tigre.",desc:"El tigre tiene rayas negras en su pelaje naranja. Es un gran cazador y le gusta nadar."},
+  mono:{name:"Mono",emoji:"🐵",syl:["Mo","no"],sound:"¡Uh uh ah ah!",desc:"El mono es muy travieso, trepa por los árboles y le encanta comer plátanos."},
+  oso:{name:"Oso",emoji:"🐻",syl:["O","so"],sound:"¡Grooar! El oso gruñe fuerte.",desc:"El oso es grande y peludo, le gusta la miel y duerme mucho tiempo en invierno."},
+  delfin:{name:"Delfín",emoji:"🐬",syl:["Del","fín"],sound:"¡Iii iii! El delfín hace clics y silbidos.",desc:"El delfín es muy inteligente, vive en el mar y salta olas mientras juega con otros delfines."},
+  tortuga:{name:"Tortuga",emoji:"🐢",syl:["Tor","tu","ga"],sound:"¡La tortuga camina despacito, despacito!",desc:"La tortuga lleva su casita en la espalda, camina muy despacio y puede vivir muchos años."},
+  pinguino:{name:"Pingüino",emoji:"🐧",syl:["Pin","güi","no"],sound:"¡Pi pi! El pingüino hace ruiditos.",desc:"El pingüino es un ave que no vuela, pero nada rapidísimo y camina meciéndose en el hielo."},
+  cebra:{name:"Cebra",emoji:"🦓",syl:["Ce","bra"],sound:"¡Iiii! La cebra relincha como un caballo.",desc:"El cebra tiene rayas blancas y negras, y no hay dos cebras con las mismas rayas."},
+  conejo:{name:"Conejo",emoji:"🐰",syl:["Co","ne","jo"],sound:"¡El conejo da saltitos y mueve la nariz!",desc:"El conejo tiene orejas largas, salta muy alto y le encantan las zanahorias."}
+};
+const keys = Object.keys(animals);
+const learned = new Set();
+let current = 'elefante', secs = 0, attempts = 0;
+
+const $ = id => document.getElementById(id);
+const praise = ["¡Excelente! 🎉","¡Lo lograste! 🌟","¡Eres un genio! 🧠","¡Increíble! 🚀","¡Muy bien hecho! 👏"];
+const retry = ["¡Casi! Inténtalo otra vez 💪","¡Tú puedes! Escucha y repite 🔊","¡Ánimo! Di la palabra despacito 🐢"];
+const rnd = a => a[Math.floor(Math.random()*a.length)];
+const norm = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zñ ]/g,"").trim();
+
+function toggleMenu(e) {
+  e.stopPropagation();
+  const menu = $('account-dropdown');
+  menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
+}
+function cerrarMenuFuera(e) {
+  const menu = $('account-dropdown');
+  if (menu && menu.style.display === 'block') {
+    menu.style.display = 'none';
+  }
+}
+
+let secsCard=0;
+setInterval(()=>{secs++;if(pantalla==='s-tarjeta'&&!document.hidden)secsCard++;$('time').textContent=String(Math.floor(secsCard/60)).padStart(2,'0')+':'+String(secsCard%60).padStart(2,'0')},1000);
+
+function say(text,rate=0.9,cb){
+  if(!window.speechSynthesis){cb&&cb();return}
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);u.lang='es-MX';u.rate=rate;
+  if(cb)u.onend=cb;
+  speechSynthesis.speak(u);
+}
+function bubble(text,type=''){const b=$('bubble');b.textContent=text;b.className='bubble '+type}
+function mascot(e){$('mascot').textContent=e}
+
+function buildSelector(){
+  $('selector').innerHTML=keys.map(k=>{
+    const a=animals[k];
+    return `<button class="sel" data-k="${k}">${a.emoji||'🐾'} ${a.name}</button>`;
+  }).join('');
+  $('selector').querySelectorAll('.sel').forEach(b=>b.onclick=()=>select(b.dataset.k));
+}
+
+function select(key,speak=true){
+  current=key;attempts=0;$('typed').value='';secsCard=0;$('time').textContent='00:00';
+  const a=animals[key];
+  mostrarFoto($('art'),key,200);actualizarAR();
+  $('syls').innerHTML=a.syl.map(s=>`<span class="syl">${s}</span>`).join('');
+  $('desc').textContent=a.desc;
+  $('btn-next').classList.remove('ready');
+  document.querySelectorAll('.sel').forEach(b=>{
+    b.classList.toggle('active',b.dataset.k===key);
+    b.classList.toggle('done',learned.has(b.dataset.k));
+    if(b.dataset.k===key)b.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'});
+  });
+  document.querySelectorAll('.syl').forEach((el,i)=>el.onclick=()=>say(a.syl[i],0.7));
+  mascot('🦉');
+  bubble(`¿Quién es este animal? Toca 🎙️ y dime su nombre.`);
+  const art=$('art');art.classList.remove('jump');void art.offsetWidth;art.classList.add('jump');
+}
+
+function go(step){
+  const arr=catActual?CATS[catActual].keys:keys;
+  const i=(arr.indexOf(current)+step+arr.length)%arr.length;
+  select(arr[i]);
+}
+$('btn-next').onclick=()=>go(1);
+$('btn-prev').onclick=()=>go(-1);
+
+let curAudio=null,curAudioTimer=null;
+const EXTS=['mp3','mp4','m4a','wav','ogg','webm','aac','opus','mpeg','weba','flac'];
+function detenerSonido(){
+  clearTimeout(curAudioTimer);
+  if(window.speechSynthesis)speechSynthesis.cancel();
+  if(curAudio){try{curAudio.pause();curAudio.currentTime=0}catch(e){}curAudio=null;}
+}
+function playSound(key){
+  const a=animals[key];
+  detenerSonido();
+  buscarUrl('s',key,['sonido','sonidos'],EXTS).then(u=>{
+    if(!u){bubble(`No encontré el sonido de ${a.name} en la carpeta sonido.`,'bad');return}
+    const au=new Audio(u);curAudio=au;
+    au.onended=()=>{clearTimeout(curAudioTimer);if(curAudio===au)curAudio=null};
+    au.onerror=()=>{clearTimeout(curAudioTimer);bubble(`No se pudo reproducir el sonido de ${a.name}. Revisa el archivo.`,'bad')};
+    au.play().then(()=>{
+      curAudioTimer=setTimeout(()=>{if(curAudio===au)detenerSonido()},4000);
+    }).catch(e=>{
+      clearTimeout(curAudioTimer);
+      if(e&&e.name==='NotAllowedError')bubble('El navegador bloqueó el audio. Toca otra vez al animal.','bad');
+      else bubble(`No se pudo reproducir el sonido de ${a.name}.`,'bad');
+    });
+  });
+}
+
+$('viewer').onclick=()=>{
+  const a=animals[current],art=$('art');
+  art.classList.remove('wiggle');void art.offsetWidth;art.classList.add('wiggle');
+  mascot('🤩');bubble(`🔊 ${a.name} (doble clic para detener)`);
+  playSound(current);
+};
+$('viewer').ondblclick=e=>{
+  e.stopPropagation();
+  detenerSonido();
+  mascot('🦉');
+  bubble(`🔇 Sonido detenido.`);
+};
+
+$('btn-syl').onclick=()=>{
+  const a=animals[current],els=document.querySelectorAll('.syl');
+  let i=0;
+  speechSynthesis.cancel();
+  (function next(){
+    els.forEach(e=>e.classList.remove('on'));
+    if(i>=a.syl.length){say(a.name,0.8);bubble(`Se dice: ${a.name} 🗣️`);return}
+    els[i].classList.add('on');
+    say(a.syl[i],0.7,()=>{i++;setTimeout(next,250)});
+  })();
+};
+$('btn-read').onclick=()=>{mascot('📚');say(animals[current].desc,0.9)};
+
+function success(){
+  const first=!learned.has(current);
+  learned.add(current);
+  $('stars').textContent=learned.size;
+  $('bar').style.width=(learned.size/keys.length*100)+'%';
+  document.querySelector(`.sel[data-k="${current}"]`).classList.add('done');
+  const m=rnd(praise);
+  mascot('🥳');bubble(m+' Presiona Siguiente para seguir.','good');
+  confetti({particleCount:100,spread:70,origin:{y:.6}});
+  const art=$('art');art.classList.remove('jump');void art.offsetWidth;art.classList.add('jump');
+  $('btn-next').classList.add('ready');
+  if(learned.size===keys.length&&first){
+    setTimeout(()=>{confetti({particleCount:250,spread:120,origin:{y:.5}});
+      bubble(`🏆 ¡Conociste a los ${keys.length} animales! ¡Eres un campeón!`,'good');
+      say('¡Felicidades! Conociste a todos los animales. ¡Eres un campeón!')},900);
+  } else say(m.replace(/[^\p{L}\s¡!]/gu,''));
+}
+function fail(heard){
+  attempts++;
+  mascot('🤔');
+  let msg=rnd(retry);
+  if(heard)msg=`Escuché: "${heard}". ${msg}`;
+  if(attempts>=2)msg+=` Pista: empieza con "${animals[current].syl[0]}"`;
+  bubble(msg,'bad');
+  if(attempts>=2)say(`Pista. Empieza con ${animals[current].syl[0]}`,0.8);
+  if(attempts>=3)$('fallback').style.display='flex';
+}
+
+function dist(a,b){
+  const d=Array.from({length:a.length+1},(_,i)=>[i,...Array(b.length).fill(0)]);
+  for(let j=1;j<=b.length;j++)d[0][j]=j;
+  for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)
+    d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+  return d[a.length][b.length];
+}
+function matches(spoken){
+  const targetWords=norm(animals[current].name).split(' ');
+  const said=norm(spoken).split(' ').filter(Boolean);
+  return targetWords.every(t=>said.some(w=>dist(w,t)<=(t.length>=5?1:0)));
+}
+
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,listening=false,micTimer=null;
+function micIdle(){listening=false;clearTimeout(micTimer);$('btn-mic').classList.remove('listening')}
+if(SR){
+  rec=new SR();
+  rec.lang='es-MX';rec.continuous=false;rec.interimResults=false;rec.maxAlternatives=5;
+  rec.onstart=()=>{metodo='voz';
+    listening=true;$('btn-mic').classList.add('listening');
+    mascot('👂');bubble('Te escucho... ¡Di el nombre del animal!');
+    micTimer=setTimeout(()=>{try{rec.stop()}catch(e){}},7000);
+  };
+  rec.onresult=e=>{
+    micIdle();
+    const alts=[...e.results[0]].map(r=>r.transcript);
+    alts.some(matches)?success():fail(alts[0]);
+  };
+  rec.onerror=e=>{
+    micIdle();
+    if(e.error==='aborted')return;
+    if(e.error==='not-allowed'||e.error==='service-not-allowed'){
+      bubble('Necesito permiso para el micrófono. Actívalo o escribe la palabra.','bad');
+      $('fallback').style.display='flex';
+    } else if(e.error==='no-speech'){bubble('No te escuché. ¡Habla más fuerte!','bad')}
+    else if(e.error==='network'){bubble('Este navegador no puede reconocer la voz (Brave la bloquea). Usa Chrome o Edge, o escribe la palabra.','bad');$('fallback').style.display='flex'}
+    else if(e.error==='audio-capture'){bubble('No encuentro un micrófono. Revisa que esté conectado y permitido.','bad');$('fallback').style.display='flex'}
+    else fail();
+  };
+  rec.onend=micIdle;
+}
+function startMic(){
+  if(!SR){
+    bubble('Tu navegador no tiene reconocimiento de voz. Usa Chrome o escribe.','bad');
+    $('fallback').style.display='flex';return;
+  }
+  if(listening){try{rec.stop()}catch(e){}return}
+  speechSynthesis.cancel();
+  try{rec.start()}catch(err){
+    try{rec.abort()}catch(e){}
+    setTimeout(()=>{try{rec.start()}catch(e){bubble('Toca otra vez el micrófono','bad')}},350);
+  }
+}
+$('btn-mic').onclick=startMic;
+
+const EXIGIR_ACENTOS=false;
+function typedMatches(v){
+  const clean=x=>{
+    x=x.trim().toLowerCase().replace(/\s+/g,' ');
+    return EXIGIR_ACENTOS?x.normalize('NFC'):x.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  };
+  return clean(v)===clean(animals[current].name);
+}
+$('btn-typed').onclick=()=>{
+  metodo='escritura';
+  const v=$('typed').value;
+  if(!v.trim()){bubble('Escribe el nombre del animal primero','bad');return}
+  if(typedMatches(v)){$('typed').value='';success();return}
+  attempts++;registrar(false);mascot('🤔');
+  let msg='Esa palabra no está bien escrita. Revisa las letras.';
+  if(attempts>=3)msg+=` Tiene ${animals[current].name.replace(/ /g,'').length} letras.`;
+  bubble(msg,'bad');
+  $('typed').focus();$('typed').select();
+};
+$('typed').addEventListener('keydown',e=>{if(e.key==='Enter')$('btn-typed').click()});
+
+function cambiarTema(clase) {
+  ['theme-verde','theme-naranja','theme-azul','theme-rosa'].forEach(c=>document.body.classList.remove(c));
+  if(clase) document.body.classList.add(clase);
+  localStorage.setItem('nl_tema', clase);
+  localStorage.setItem('nl_custom_color', '');
+  pintarResumenConfig();
+}
+
+let user=null,secs0=0,prog={},dirty=new Set();
+
+function tarjetaProg(k){return prog[k]||(prog[k]={tarjeta:k,aprendida:false,intentos:0,aciertos:0,segundos:0})}
+function registrar(ok){
+  const p=tarjetaProg(current);p.intentos=(p.intentos||0)+1;
+  p['intentos_'+metodo]=(p['intentos_'+metodo]||0)+1;
+  if(ok){p.aciertos=(p.aciertos||0)+1;p['aciertos_'+metodo]=(p['aciertos_'+metodo]||0)+1;
+    if(!p.aprendida){p.aprendida=true;p.primer_acierto=new Date().toISOString()}}
+  if(user){dirty.add(current)}
+  else setTimeout(guardarLocal,0);
+}
+
+const _success=success,_fail=fail;
+success=function(){registrar(true);_success()};
+fail=function(h){if(h)registrar(false);_fail(h)};
+
+setInterval(()=>{if(pantalla==='s-tarjeta'&&!document.hidden){tarjetaProg(current).segundos+=5}},5000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){guardarLocal()}});
+setInterval(()=>guardarLocal(),10000);
+
+const CATS={
+  herbivoros:{n:'Herbívoros',e:'🌿',d:'Comen plantas',keys:['elefante','jirafa','cebra','caballo','vaca','oveja','conejo','panda','pandarojo']},
+  carnivoros:{n:'Carnívoros',e:'🥩',d:'Comen carne',keys:['leon','tigre','lobo','gato','aguila','delfin','pinguino','rana']},
+  omnivoros:{n:'Omnívoros',e:'🍽️',d:'Comen de todo',keys:['oso','mono','cerdo','perro','mapache','pato','tortuga']}
+};
+
+const ALIAS={aguila:['agila'],cebra:['zebra'],oveja:['obeja'],tigre:['tirgre']};
+const _urlOk={};
+async function buscarUrl(tipo,k,carpetas,exts){
+  const c=tipo+k;if(_urlOk[c])return _urlOk[c];
+  const cand=[];
+  carpetas.forEach(f=>[k,...(ALIAS[k]||[])].forEach(n=>exts.forEach(e=>cand.push(`${f}/${n}.${e}`))));
+  for(const u of cand){
+    try{const r=await fetch(u,{method:'HEAD'});if(r.ok&&r.headers.get('content-length')!=='0'){_urlOk[c]=u;return u}}
+    catch(e){return cand[0]}
+  }
+  return null;
+}
+async function resolverModelo(k){
+  const cand=[MODELOS[k]];
+  ['modelo','modelos'].forEach(f=>[k,...(ALIAS[k]||[])].forEach(n=>{cand.push(`${f}/${n}.glb`);cand.push(`${f}/${n[0].toUpperCase()+n.slice(1)}.glb`)}));
+  for(const u of [...new Set(cand.filter(Boolean))]){
+    try{const r=await fetch(u,{method:'HEAD'});if(r.ok&&r.headers.get('content-length')!=='0')return u}
+    catch(e){return cand[0]}
+  }
+  return null;
+}
+
+const MODELOS = {
+  elefante: 'modelo/elefante.glb',
+  leon: 'modelo/leon.glb',
+  jirafa: 'modelo/jirafa.glb',
+  gato: 'modelo/gato.glb',
+  lobo: 'modelo/lobo.glb',
+  pandarojo: 'modelo/pandarojo.glb',
+  panda: 'modelo/panda.glb',
+  mapache: 'modelo/mapache.glb',
+  aguila: 'modelo/aguila.glb',
+  perro: 'modelo/perro.glb',
+  vaca: 'modelo/vaca.glb',
+  caballo: 'modelo/caballo.glb',
+  cerdo: 'modelo/cerdo.glb',
+  oveja: 'modelo/obeja.glb',
+  pato: 'modelo/pato.glb',
+  rana: 'modelo/Rana.glb',
+  tigre: 'modelo/tigre.glb',
+  mono: 'modelo/mono.glb',
+  oso: 'modelo/oso.glb',
+  delfin: 'modelo/delfin.glb',
+  tortuga: 'modelo/tortuga.glb',
+  pinguino: 'modelo/pinguino.glb',
+  cebra: 'modelo/zebra.glb',
+  conejo: 'modelo/conejo.glb'
+};
+
+let catActual=null,pantalla='s-splash',splashHecho=false,metodo='voz',avatarActual='🦉',nombrePropietario='adulto',nombreActual='amiguito';
+const AVATARES=['🦉','🦊','🐼','🦁','🐸','🐰','🐯','🐧','🐶','🐱','🐵','🐻','🦄','🦖','🐨','🐹','🐮','🐷','🐙','🦋','🐝','🐢','🐬','🐳','🦁','🐯','🐼','🐨','🦊','🐰'];
+const PANTALLAS_ACTIVIDAD=new Set(['s-tarjeta','s-memo','s-adivina','s-sopa']);
+
+function ir(id){
+  detenerSonido();
+
+  if(pantalla==='s-memo'&&id!=='s-memo')cerrarMemo(false);
+  if(pantalla==='s-adivina'&&id!=='s-adivina')cerrarAdivina(false);
+  if(pantalla==='s-sopa'&&id!=='s-sopa')cerrarSopa(false);
+  pantalla=id;
+  document.querySelectorAll('.pg').forEach(e=>e.classList.toggle('on',e.id===id));
+  document.body.classList.toggle('splash',id==='s-splash');
+  document.body.classList.toggle('show-actividad',PANTALLAS_ACTIVIDAD.has(id));
+  if(id==='s-home')pintarHome();
+  if(id==='s-cat')pintarCats();
+  if(id==='s-datos')pintarDatos();
+  if(id==='s-memo')pintarNiveles();
+  if(id==='s-perfil')pintarPerfil();
+  if(id==='s-config')pintarConfigPerfil();
+  window.scrollTo(0,0);
+}
+
+function mostrarFoto(cont,k,alto){
+  const a=animals[k],ex=['webp','png','jpg','jpeg'],urls=[];
+  [k,...(ALIAS[k]||[])].forEach(n=>ex.forEach(e=>urls.push(`fotos/${n}.${e}`)));let i=0;
+  const im=new Image();im.alt=a.name;
+  im.style.cssText=`max-width:100%;max-height:${alto}px;border-radius:14px;object-fit:contain`;
+  im.onerror=()=>{i++;if(i<urls.length)im.src=urls[i];else{cont.innerHTML='';cont.style.fontSize='5rem';cont.textContent=a.emoji||'🐾'}};
+  im.src=urls[0];cont.style.fontSize='';cont.innerHTML='';cont.appendChild(im);
+}
+function rachaDias(){
+  const f=d=>d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+  const hoy=new Date(),ayer=new Date(Date.now()-864e5),k='nl_racha_'+activo;
+  let r={};try{r=JSON.parse(localStorage.getItem(k))||{}}catch(e){}
+  if(r.ult!==f(hoy)){r.n=(r.ult===f(ayer)?(r.n||0):0)+1;r.ult=f(hoy);try{localStorage.setItem(k,JSON.stringify(r))}catch(e){}}
+  return r.n||1;
+}
+function pintarHome(){
+  const n=rachaDias();
+  $('h-av').textContent=avatarActual;$('who').textContent='👤 ▾';
+  const inv=cuenta&&cuenta.rol==='invitado';$('btn-crear').style.display=inv?'block':'none';
+  $('h-hola').textContent=`¡Hola, ${nombreActual}!`;
+  $('h-cuenta').textContent=cuenta&&cuenta.rol!=='invitado'?`Cuenta de ${nombrePropietario} - ${cuenta.email} - ${cuenta.rol==='docente'?'Docente':'Padre o Tutor'}`:'Invitado';
+  pintarDato();
+  $('h-racha').innerHTML=`<div style="font-size:2.4rem">🔥</div><b>${n} ${n===1?'día':'días'} de racha</b><br><small>¡Vuelve mañana para seguirla!</small>`;
+  $('h-stats').innerHTML=`⭐ <b>${learned.size}</b> de ${keys.length} animales aprendidos`;
+}
+function pintarCats(){
+  $('cat-list').innerHTML=Object.entries(CATS).map(([k,c])=>{
+    const ok=c.keys.filter(x=>learned.has(x)).length;
+    return `<div class="card catc" onclick="abrirCat('${k}')"><span class="e">${c.e}</span><div style="flex:1"><b>${c.n}</b><small>${c.d} · ${ok}/${c.keys.length} ⭐</small></div></div>`}).join('');
+}
+function abrirCat(k){
+  catActual=k;$('l-tit').textContent=CATS[k].e+' '+CATS[k].n;
+  $('l-grid').innerHTML=CATS[k].keys.map(x=>`<div class="tile" data-k="${x}">${learned.has(x)?'<span class="st">⭐</span>':''}<div class="ph" style="height:100px;display:flex;align-items:center;justify-content:center"></div>${animals[x].name}</div>`).join('');
+  $('l-grid').querySelectorAll('.tile').forEach(t=>{
+    const ph=t.querySelector('.ph');mostrarFoto(ph,t.dataset.k,100);
+    t.onclick=()=>{select(t.dataset.k);ir('s-tarjeta')};
+  });
+  ir('s-lista');
+}
+function empezar(){
+  splashHecho=true;
+  try {
+    continuar();
+  } catch (err) {
+    console.error("Error al iniciar:", err);
+    $('login').style.display='flex';
+  }
+}
+function continuar(){
+  try {
+    const ses=LS.g('nl_sesion',null);
+    if(ses&&ses.tipo==='invitado'){entrarInvitado();return}
+    if(ses&&ses.tipo==='cuenta'&&cuentas[ses.email]){
+      const c=cuentas[ses.email];cuenta={rol:c.rol,email:ses.email};nombrePropietario=c.nombre;ninos=c.ninos||[];activo=c.activo;
+      if(!ninos.length){abrirNino(null);return}
+      iniciar();return;
+    }
+    setTab(Object.keys(cuentas).length?'in':'new');$('login').style.display='flex';
+  } catch(e) {
+    console.error("Error en continuar:", e);
+    $('login').style.display='flex';
+  }
+}
+
+function actualizarAR(){
+  const b=$('btn-ar'),ok=!!MODELOS[current];
+  b.disabled=!ok;b.textContent=ok?'🧊 Ver en 3D y camara AR':'🧊 3D proximamente';
+}
+async function abrirAR(){
+  if(!MODELOS[current])return;
+  const msg=$('ar-msg'),mv=$('mv'),k=current;
+  msg.textContent='Buscando el modelo 3D...';
+  $('ar-tit').textContent=animals[k].name+' en 3D';$('ar-modal').style.display='flex';
+  const src=await resolverModelo(k);
+  if(!src){msg.textContent=`No se encontró el modelo de ${animals[k].name} en la carpeta modelo. Revisa el nombre del archivo.`;return}
+  msg.textContent='Cargando modelo... 0%';mv.src=src;
+}
+$('mv').addEventListener('progress',e=>{const p=Math.round(((e.detail&&e.detail.totalProgress)||0)*100);if(p<100)$('ar-msg').textContent='Cargando modelo... '+p+'%'});
+$('mv').addEventListener('load',()=>{$('ar-msg').textContent=''});
+async function diagnosticarModelo(src){
+  try{
+    const r=await fetch(src),rd=r.body.getReader(),{value}=await rd.read();rd.cancel();
+    const b=value||new Uint8Array(),mg=String.fromCharCode(...b.slice(0,4));
+    if(mg==='glTF'){
+      const c=document.createElement('canvas');
+      if(!(c.getContext('webgl2')||c.getContext('webgl')))return 'tu navegador tiene desactivados los gráficos 3D. Activa la aceleración por hardware';
+      return 'el archivo es un GLB válido, pero no se pudo mostrar. Expórtalo sin compresión Draco';
+    }
+    if(b[0]===123)return 'es un archivo glTF de texto con nombre .glb. Expórtalo como glTF Binary (.glb)';
+    if(b[0]===60)return 'el servidor devolvió una página web en lugar del modelo. Revisa que el archivo esté subido';
+    if(!b.length)return 'el archivo está vacío';
+    return 'el archivo no parece un GLB válido';
+  }catch(e){return 'no se pudo descargar el archivo del servidor'}
+}
+$('mv').addEventListener('error',async e=>{
+  const msg=$('ar-msg');msg.textContent='El modelo no se pudo mostrar. Revisando el archivo...';
+  console.error('model-viewer:',e.detail&&e.detail.sourceError||e);
+  msg.textContent='Modelo no disponible: '+await diagnosticarModelo($('mv').src)+'.';
+});
+function cerrarAR(){$('ar-modal').style.display='none'}
+$('ar-modal').addEventListener('click',e=>{if(e.target.id==='ar-modal')cerrarAR()});
+
+const LS={g:(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v===null?d:v}catch(e){return d}},s:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let cuentas=LS.g('nl_cuentas',{}),cuenta=null,ninos=[],activo=null,rolSel='padre',tab='in',memo={};
+const copy=o=>JSON.parse(JSON.stringify(o));
+function ninoAct(){return ninos.find(n=>n.id===activo)}
+function persistir(){
+  if(!cuenta)return;
+  if(cuenta.rol==='invitado')LS.s('nl_invitado',{ninos,activo});
+  else if(cuentas[cuenta.email]){cuentas[cuenta.email].ninos=ninos;cuentas[cuenta.email].activo=activo;LS.s('nl_cuentas',cuentas)}
+}
+function guardarLocal(){const n=ninoAct();if(!n)return;n.prog=copy(prog);n.learned=[...learned];n.memo=memo;n.hist=hist;persistir()}
+function aplicarNino(n){
+  Object.keys(prog).forEach(k=>delete prog[k]);Object.assign(prog,copy(n.prog||{}));
+  learned.clear();(n.learned||[]).forEach(k=>animals[k]&&learned.add(k));memo=n.memo||{};hist=n.hist||[];
+  nombreActual=n.nombre;avatarActual=n.avatar;
+  $('stars').textContent=learned.size;$('bar').style.width=(learned.size/keys.length*100)+'%';
+  secsCard=0;select(current);
+}
+function iniciar(){$('login').style.display='none';aplicarNino(ninoAct());ir('s-home')}
+async function hashPw(p,salt){
+  const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveBits']);
+  const b=await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:100000,hash:'SHA-256'},k,256);
+  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+
+function pintarResumenConfig(){
+  const tMap={'':'Morado','theme-verde':'Verde','theme-naranja':'Naranja','theme-azul':'Azul','theme-rosa':'Rosa'};
+  const tAct=localStorage.getItem('nl_tema')||'';
+  const totalEdad=ninos.filter(x=>typeof x.edad==='number'&&x.edad>0);
+  const promEdad=totalEdad.length?(totalEdad.reduce((a,b)=>a+b.edad,0)/totalEdad.length).toFixed(1):'—';
+  const ninas=ninos.filter(x=>x.sexo==='nina').length;
+  const ninosCnt=ninos.filter(x=>x.sexo==='nino').length;
+  $('cfg-resumen').innerHTML=`<b>📌 Resumen del espacio</b><p style="font-size:.88rem;color:#7a6a99;margin-top:6px">Tema activo: <b>${tMap[tAct]||'Morado'}</b> · Perfiles registrados: <b>${ninos.length}</b> (👧 ${ninas} / 👦 ${ninosCnt}) · Edad promedio: <b>${promEdad}</b></p>`;
+}
+
+function pintarConfigPerfil(){
+  if(cuenta && cuenta.email && cuentas[cuenta.email]) {
+    $('cfg-nombre').value = cuentas[cuenta.email].nombre || '';
+    $('cfg-email').value = cuenta.email;
+  }
+  $('cfg-pw-ant').value = '';
+  $('cfg-pw-nueva').value = '';
+  pintarResumenConfig();
+}
+
+async function guardarConfigPerfil(){
+  const nuevoNombre = $('cfg-nombre').value.trim().slice(0,30);
+  const nuevoEmail = $('cfg-email').value.trim();
+  const pwAnt = $('cfg-pw-ant').value;
+  const pwNueva = $('cfg-pw-nueva').value;
+
+  if(!nuevoNombre) { alert('Escribe un nombre válido'); return; }
+
+  if(cuenta && cuenta.rol !== 'invitado' && cuentas[cuenta.email]){
+    const cData = cuentas[cuenta.email];
+    cData.nombre = nuevoNombre;
+    nombrePropietario = nuevoNombre;
+
+    if(pwNueva) {
+      if(!pwAnt) { alert('Debes escribir tu contraseña anterior para cambiarla.'); return; }
+      if(cData.hash !== await hashPw(pwAnt, cData.salt)) { alert('La contraseña anterior es incorrecta.'); return; }
+
+      const pwdRegex = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[\W_]).{6,}$/;
+      if(!pwdRegex.test(pwNueva)) {
+        alert('La nueva contraseña debe tener al menos 6 caracteres, incluir letras, números y un símbolo.');
+        return;
+      }
+      cData.hash = await hashPw(pwNueva, cData.salt);
+    }
+
+    if(nuevoEmail && nuevoEmail !== cuenta.email) {
+      cuentas[nuevoEmail] = cData;
+      delete cuentas[cuenta.email];
+      cuenta.email = nuevoEmail;
+      LS.s('nl_sesion',{tipo:'cuenta',email:nuevoEmail});
+    }
+
+    LS.s('nl_cuentas', cuentas);
+  }
+
+  alert('¡Cambios guardados con éxito!');
+  ir('s-home');
+}
+
+function setRol(r){
+  rolSel=r;const p=r==='padre';
+  const on=(el,v)=>{el.style.background=v?'var(--tint)':'#fff';el.style.color=v?'#3B2A5C':'#3B2A5C'};
+  on($('rol-padre'),p);on($('rol-docente'),!p);
+  $('lg-nombre').placeholder=p?'Nombre del padre o tutor':'Nombre del docente';
+}
+
+function setTab(t){
+  tab=t;const n=t==='new';
+  const on=(el,v)=>{el.style.background=v?'var(--tint)':'#fff';el.style.color=v?'#3B2A5C':'#3B2A5C'};
+  on($('tab-in'),!n);on($('tab-new'),n);
+  $('f-new').style.display=n?'flex':'none';$('lg-pw2').style.display=n?'block':'none';
+  $('lg-go').textContent=n?'Crear cuenta 🚀':'Iniciar sesión';
+  $('lg-x').style.display=cuenta?'block':'none';$('lg-msg').textContent='';
+
+  $('lg-email').value='';
+  $('lg-pw').value='';
+  $('lg-pw2').value='';
+  if(n) $('lg-nombre').value='';
+}
+
+function verPw(){const t=$('lg-pw').type==='password'?'text':'password';$('lg-pw').type=t;$('lg-pw2').type=t}
+function abrirCrear(){guardarLocal();setTab('new');$('login').style.display='flex'}
+
+function entrarInvitado(){
+  const d=LS.g('nl_invitado',null);
+  cuenta={rol:'invitado',email:null};nombrePropietario='Invitado';
+  ninos=d?d.ninos:[{id:'inv',nombre:'amiguito',avatar:'🦉',edad:6,sexo:'no_especificado',prog:{},learned:[],memo:{}}];activo=d?d.activo:'inv';
+  LS.s('nl_sesion',{tipo:'invitado'});persistir();iniciar();
+}
+
+async function enviarAcceso(){
+  const m=$('lg-email').value.trim().toLowerCase(),pw=$('lg-pw').value,msg=$('lg-msg');
+  if(!/^[^\s@]+@gmail\.com$/.test(m)){msg.textContent='Escribe un correo Gmail válido';return}
+
+  if(tab==='new'){
+    const pwdRegex = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[\W_]).{6,}$/;
+    if(!pwdRegex.test(pw)){msg.textContent='La contraseña requiere mínimo 6 caracteres, letras, números y un signo.';return}
+    if(pw!==$('lg-pw2').value){msg.textContent='Las contraseñas no coinciden';return}
+    const nm=$('lg-nombre').value.trim().slice(0,30);
+    if(!nm){msg.textContent='Escribe tu nombre de adulto responsable';return}
+    if(cuentas[m]){msg.textContent='Ese correo ya tiene cuenta. Inicia sesión.';setTab('in');return}
+
+    const salt=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');
+    cuentas[m]={rol:rolSel,nombre:nm,salt,hash:await hashPw(pw,salt),ninos:[],activo:null};
+    LS.s('nl_cuentas',cuentas);
+  }else{
+    const c=cuentas[m];
+    if(!c||c.hash!==await hashPw(pw,c.salt)){msg.textContent='Correo o contraseña incorrectos';return}
+  }
+
+  const c=cuentas[m];
+  cuenta={rol:c.rol,email:m};
+  nombrePropietario=c.nombre;
+  ninos=c.ninos;
+  activo=c.activo;
+
+  $('lg-pw').value='';$('lg-pw2').value='';
+  LS.s('nl_sesion',{tipo:'cuenta',email:m});
+
+  if(!ninos.length){
+    $('login').style.display='none';
+    abrirNino(null);
+    return;
+  }
+  iniciar();
+}
+
+function recuperarGmail() {
+  const m = $('lg-email').value.trim();
+  if(!/^[^\s@]+@gmail\.com$/.test(m)) {
+    alert('Ingresa tu correo Gmail en el campo correspondiente.');
+    return;
+  }
+  if(!cuentas[m]) {
+    alert('No existe una cuenta registrada con ese correo en este dispositivo.');
+    return;
+  }
+  alert(`Se ha enviado un enlace de recuperación simulado a tu correo Gmail (${m}).`);
+}
+
+function etiquetaSexo(s){return s==='nina'?'👧 Niña':s==='nino'?'👦 Niño':'Sin especificar'}
+
+function pintarQuien(){
+  $('q-list').innerHTML=ninos.map(n=>{
+    const a=n.id===activo;
+    const meta=[n.edad?`${n.edad} años`:'',n.sexo&&n.sexo!=='no_especificado'?etiquetaSexo(n.sexo):''].filter(Boolean).join(' · ');
+    return `<div style="display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap"><button onclick="cambiarNino('${n.id}')" style="flex:1;min-width:140px;padding:10px;border-radius:12px;border:2px solid ${a?'var(--primary)':'#E5E5E5'};background:${a?'var(--tint)':'var(--card)'};font-weight:bold;cursor:pointer;text-align:left;color:var(--text)">${n.avatar} ${n.nombre}${meta?` <small style="opacity:.75">(${meta})</small>`:''}${a?' activo':''}</button><button onclick="verPerfil('${n.id}')" title="Ver perfil" style="border:none;background:none;cursor:pointer;font-size:1.2rem">👤</button><button onclick="borrarNino('${n.id}')" title="Quitar" style="border:none;background:none;cursor:pointer;font-size:1.1rem">🗑️</button></div>`;
+  }).join('');
+}
+function abrirQuien(){if(!cuenta||cuenta.rol==='invitado')return;guardarLocal();pintarQuien();$('quien').style.display='flex'}
+function cerrarQuien(){$('quien').style.display='none'}
+function cambiarNino(id){
+  if(id!==activo){guardarLocal();activo=id;persistir();aplicarNino(ninoAct());if(pantalla==='s-home')pintarHome();if(pantalla==='s-memo')pintarNiveles()}
+  cerrarQuien();
+}
+function borrarNino(id){
+  if(ninos.length<2){alert('Debe quedar al menos un niño registrado.');return}
+  if(!confirm('¿Quitar a este niño y su progreso?'))return;
+  ninos=ninos.filter(n=>n.id!==id);
+  if(cuentas[cuenta.email])cuentas[cuenta.email].ninos=ninos;
+  if(id===activo){activo=ninos[0].id;aplicarNino(ninoAct())}
+  persistir();pintarQuien();
+}
+
+let editId=null,nAv='🦉',perfilId=null;
+function abrirNino(id){
+  editId=id;const n=id?ninos.find(x=>x.id===id):null;
+  nAv=n?n.avatar:AVATARES[ninos.length%AVATARES.length];
+  $('n-tit').textContent=n?'Editar perfil':'Registrar perfil infantil';
+  $('n-nombre').value=n?n.nombre:'';
+  $('n-edad').value=n&&n.edad?n.edad:'';
+  $('n-sexo').value=n&&n.sexo?n.sexo:'no_especificado';
+  $('n-msg').textContent='';
+  $('n-x').style.display=(n||ninos.length)?'block':'none';
+  pintarNAv();$('nino').style.display='flex';
+}
+function pintarNAv(){$('n-av').innerHTML=AVATARES.map(a=>`<button type="button" class="avb ${a===nAv?'on':''}" onclick="nAv='${a}';pintarNAv()">${a}</button>`).join('')}
+function cerrarNino(){$('nino').style.display='none'}
+function guardarNino(){
+  const v=$('n-nombre').value.trim().slice(0,30);
+  if(!v){$('n-msg').textContent='Escribe el nombre del niño o niña';return}
+  const rawEdad=parseInt($('n-edad').value,10);
+  const edad=(!isNaN(rawEdad)&&rawEdad>=2&&rawEdad<=15)?rawEdad:null;
+  const sexo=$('n-sexo').value||'no_especificado';
+  let primero=false;
+  if(editId){
+    const n=ninos.find(x=>x.id===editId);n.nombre=v;n.avatar=nAv;n.edad=edad;n.sexo=sexo;
+    if(editId===activo){nombreActual=v;avatarActual=nAv;}
+  }else{
+    primero=!ninos.length;
+    const n={id:'n'+Date.now(),nombre:v,avatar:nAv,edad,sexo,prog:{},learned:[],memo:{}};
+    ninos.push(n);if(primero)activo=n.id;
+  }
+  if(cuenta&&cuentas[cuenta.email])cuentas[cuenta.email].ninos=ninos;
+  persistir();cerrarNino();
+  if(primero){iniciar();return}
+  if(pantalla==='s-home')pintarHome();
+  if(pantalla==='s-perfil')pintarPerfil();
+  if(pantalla==='s-datos')pintarDatos();
+  if($('quien').style.display==='flex')pintarQuien();
+}
+function verPerfil(id){perfilId=id;cerrarQuien();ir('s-perfil')}
+function pintarPerfil(){
+  if(perfilId===activo)guardarLocal();
+  const n=ninos.find(x=>x.id===perfilId);if(!n){ir('s-home');return}
+  const t=resumen(n),r=LS.g('nl_racha_'+n.id,{});
+  $('p-av').textContent=n.avatar;$('p-nom').textContent=n.nombre;
+  $('p-sub').textContent=n.id===activo?'Jugando ahora':'';
+  $('p-stats').innerHTML=`🎂 Edad: <b>${n.edad?n.edad+' años':'No indicada'}</b><br>🧸 Perfil: <b>${etiquetaSexo(n.sexo)}</b><br>🔥 Racha: <b>${r.n||0}</b> días<br>⭐ Animales aprendidos: <b>${t.ap}</b> de ${keys.length}<br>⏱️ Tiempo: <b>${fmt(t.s)}</b><br>🎮 Memorama: <b>${t.memoEstrellas}</b> estrellas<br>🎧 ¿Quién soy?: <b>${t.quienAciertosTotales}</b> aciertos<br>🔤 Sopa de letras: <b>${t.sopaCompletadas}</b> (${fmt(t.sopaSegundos)})`;
+  $('p-edit').onclick=()=>abrirNino(n.id);
+  $('p-jugar').style.display=n.id===activo?'none':'block';
+  $('p-jugar').onclick=()=>{cambiarNino(n.id);ir('s-home')};
+}
+function cerrarSesion(){guardarLocal();localStorage.removeItem('nl_sesion');location.reload()}
+function borrarTodo(){
+  if(!confirm('¿Borrar todas las cuentas y datos de este dispositivo?'))return;
+  Object.keys(localStorage).filter(k=>k.startsWith('nl_')).forEach(k=>localStorage.removeItem(k));location.reload();
+}
+
+const NIVELES=[6,12,20,24];
+let mSel=[],mMov=0,mPar=0,mNivel=0,mT0=0,mBloq=false;
+function barajar(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function pintarNiveles(){
+  $('m-niv').innerHTML=NIVELES.map(n=>{const r=memo[n];return `<button class="soft" style="flex:1;min-width:60px;padding:10px" onclick="iniciarMemo(${n})">${n}<br><small>${r?'⭐'.repeat(r.est):'—'}</small></button>`}).join('');
+}
+function iniciarMemo(n){
+  cerrarMemo(false);mEnCurso=true;
+  mNivel=n;mMov=0;mPar=0;mSel=[];mBloq=false;mT0=Date.now();
+  const cartas=barajar(barajar(keys).slice(0,n/2).flatMap(k=>[{k,t:'f'},{k,t:'n'}]));
+  const cols=n===6?3:n===12?4:n===20?5:(innerWidth<600?4:6);
+  const g=$('m-grid');g.style.cssText=`display:grid;gap:8px;width:100%;grid-template-columns:repeat(${cols},1fr)`;g.innerHTML='';
+  cartas.forEach(c=>{
+    const d=document.createElement('div');d.className='mc';d.dataset.k=c.k;
+    d.innerHTML='<span class="bk">❓</span><div class="fr"></div>';
+    const fr=d.querySelector('.fr');
+    if(c.t==='f')mostrarFoto(fr,c.k,90);else fr.textContent=animals[c.k].name;
+    d.onclick=()=>voltear(d);g.appendChild(d);
+  });
+  $('m-msg').textContent=`Nivel ${n}: une cada foto con su nombre`;
+}
+function voltear(d){
+  if(mBloq||d.classList.contains('up')||d.classList.contains('ok'))return;
+  d.classList.add('up');mSel.push(d);
+  if(mSel.length<2)return;
+  mMov++;const [a,b]=mSel;mSel=[];
+  if(a.dataset.k===b.dataset.k){
+    a.classList.replace('up','ok');b.classList.replace('up','ok');mPar++;
+    $('m-msg').textContent=`¡Muy bien! Es ${animals[a.dataset.k].name}`;
+    say(animals[a.dataset.k].name,0.9);
+    if(mPar===mNivel/2)finMemo();
+  }else{
+    mBloq=true;$('m-msg').textContent='¡Casi! Prueba otra vez';
+    setTimeout(()=>{a.classList.remove('up');b.classList.remove('up');mBloq=false},900);
+  }
+}
+function finMemo(){
+  cerrarMemo(true);
+  const p=mNivel/2,est=mMov<=p*1.6?3:mMov<=p*2.4?2:1,r=memo[mNivel];
+  memo[mNivel]={mov:Math.min(mMov,r?r.mov:999),est:Math.max(est,r?r.est:0),seg:Math.round((Date.now()-mT0)/1000)};
+  guardarLocal();pintarNiveles();
+  const sig=NIVELES[NIVELES.indexOf(mNivel)+1];
+  setTimeout(()=>{$('m-msg').innerHTML=`🏆 Terminaste con ${mMov} movimientos ${'⭐'.repeat(est)}`+(sig?`<br><button class="soft" style="margin-top:8px" onclick="iniciarMemo(${sig})">Siguiente nivel ➡️</button>`:'')},900);
+  confetti({particleCount:120,spread:80,origin:{y:.6}});
+}
+
+/* ===== Juego: Sopa de letras ===== */
+let spBoard=[],spTargets=[],spFound=new Set(),spSel=[],spT0=0,spEnCurso=false;
+function iniciarSopa(){
+  cerrarSopa(false);
+  ir('s-sopa');
+  spFound.clear();spSel=[];spT0=Date.now();spEnCurso=true;
+  const candidatos=barajar(keys.filter(k=>norm(animals[k].name).length>=4&&norm(animals[k].name).length<=7)).slice(0,4);
+  const N=8;
+  spBoard=Array.from({length:N},()=>Array(N).fill(''));
+  spTargets=[];
+  const abc='ABCDEFGHIJKLMNÑOPQRSTUVWXYZ';
+  candidatos.forEach(k=>{
+    const word=norm(animals[k].name).toUpperCase().replace(/[^A-ZÑ]/g,'');
+    let placed=false;
+    for(let tries=0;tries<60&&!placed;tries++){
+      const horiz=Math.random()<0.5;
+      const r=Math.floor(Math.random()*(horiz?N:N-word.length+1));
+      const c=Math.floor(Math.random()*(horiz?N-word.length+1:N));
+      let ok=true;
+      for(let i=0;i<word.length;i++){
+        const rr=r+(horiz?0:i),cc=c+(horiz?i:0);
+        if(spBoard[rr][cc]&&spBoard[rr][cc]!==word[i]){ok=false;break;}
+      }
+      if(ok){
+        const coords=[];
+        for(let i=0;i<word.length;i++){
+          const rr=r+(horiz?0:i),cc=c+(horiz?i:0);
+          spBoard[rr][cc]=word[i];
+          coords.push(`${rr}-${cc}`);
+        }
+        spTargets.push({k,label:animals[k].name,word,coords});
+        placed=true;
+      }
+    }
+  });
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+    if(!spBoard[r][c])spBoard[r][c]=abc[Math.floor(Math.random()*abc.length)];
+  }
+  pintarSopa();
+}
+function limpiarSeleccionSopa(){spSel=[];pintarSopa()}
+function pintarSopa(){
+  const g=$('sp-grid');g.innerHTML='';
+  const selSet=new Set(spSel.map(x=>x.id));
+  const foundSet=new Set();
+  spTargets.forEach(t=>{if(spFound.has(t.k))t.coords.forEach(id=>foundSet.add(id))});
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+    const id=`${r}-${c}`,b=document.createElement('button');
+    b.type='button';b.className='sopa-cell'+(foundSet.has(id)?' found':selSet.has(id)?' sel':'');
+    b.textContent=spBoard[r][c];
+    b.onclick=()=>tocarCeldaSopa(r,c,spBoard[r][c]);
+    g.appendChild(b);
+  }
+  const actual=spSel.map(x=>x.ch).join('');
+  $('sp-actual').textContent='Palabra seleccionada: '+(actual||'—');
+  $('sp-words').innerHTML=spTargets.map(t=>`<span class="sopa-tag ${spFound.has(t.k)?'done':''}">${animals[t.k].emoji||'🐾'} ${t.label}</span>`).join('');
+  if(spTargets.length&&spFound.size===spTargets.length){
+    cerrarSopa(true);
+    $('sp-msg').textContent='🏆 ¡Encontraste todos los animales de la sopa de letras!';
+    confetti({particleCount:100,spread:70,origin:{y:.6}});
+  }else{
+    $('sp-msg').textContent=`Encontrados: ${spFound.size} de ${spTargets.length} animales`;
+  }
+}
+function celdasEnLinea(r0,c0,r1,c1){
+  if(r0!==r1&&c0!==c1)return null;
+  const res=[];
+  if(r0===r1){
+    const step=c1>=c0?1:-1;
+    for(let c=c0;c!==c1+step;c+=step)res.push({r:r0,c,id:`${r0}-${c}`,ch:spBoard[r0][c]});
+  }else{
+    const step=r1>=r0?1:-1;
+    for(let r=r0;r!==r1+step;r+=step)res.push({r,c:c0,id:`${r}-${c0}`,ch:spBoard[r][c0]});
+  }
+  return res;
+}
+function verificarPalabraSopa(lista){
+  const palabra=lista.map(x=>x.ch).join('');
+  const inversa=lista.slice().reverse().map(x=>x.ch).join('');
+  return spTargets.find(t=>!spFound.has(t.k)&&(t.word===palabra||t.word===inversa));
+}
+function tocarCeldaSopa(r,c,ch){
+  const id=`${r}-${c}`;
+  if(spSel.length===1&&spSel[0].id===id){spSel=[];pintarSopa();return}
+  if(spSel.length===1){
+    const linea=celdasEnLinea(spSel[0].r,spSel[0].c,r,c);
+    if(linea&&linea.length>=2){
+      const matchLinea=verificarPalabraSopa(linea);
+      if(matchLinea){
+        spFound.add(matchLinea.k);spSel=[];
+        say(matchLinea.label,0.9);
+        pintarSopa();
+        return;
+      }
+      if(Math.abs(r-spSel[0].r)>1||Math.abs(c-spSel[0].c)>1){
+        spSel=linea;
+        pintarSopa();
+        return;
+      }
+    }
+  }
+  if(spSel.some(x=>x.id===id)){spSel=[];pintarSopa();return}
+  spSel.push({r,c,id,ch});
+  const match=verificarPalabraSopa(spSel);
+  if(match){
+    spFound.add(match.k);spSel=[];
+    say(match.label,0.9);
+    pintarSopa();
+    return;
+  }
+  const palabra=spSel.map(x=>x.ch).join('');
+  const maxLen=Math.max(0,...spTargets.map(t=>t.word.length));
+  if(palabra.length>=maxLen&&!spTargets.some(t=>t.word.startsWith(palabra))){
+    spSel=[{r,c,id,ch}];
+  }
+  pintarSopa();
+}
+
+function fmt(t){t=t||0;return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}
+function resumen(n){
+  let s=0,iv=0,av=0,ie=0,ae=0;
+  Object.values(n.prog||{}).forEach(p=>{s+=p.segundos||0;iv+=p.intentos_voz||0;av+=p.aciertos_voz||0;ie+=p.intentos_escritura||0;ae+=p.aciertos_escritura||0});
+  const memoData = n.memo || {};
+  let memoEstrellas = 0, memoNivelesJugados = 0;
+  Object.values(memoData).forEach(m => {
+    if(m && typeof m === 'object' && m.est) {
+      memoEstrellas += m.est;
+      memoNivelesJugados++;
+    }
+  });
+  const histData = n.hist || [];
+  const quienPartidas = histData.filter(h => h.t === 'quien');
+  const quienAciertosTotales = quienPartidas.reduce((acc, h) => acc + (h.ok || 0), 0);
+  const sopaPartidas = histData.filter(h => h.t === 'sopa');
+  const sopaCompletadas = sopaPartidas.filter(h => h.fin).length;
+  const sopaSegundos = sopaPartidas.reduce((acc, h) => acc + (h.seg || 0), 0);
+  return {s, iv, av, ie, ae, ap:(n.learned||[]).length, memoEstrellas, memoNivelesJugados, quienPartidas: quienPartidas.length, quienAciertosTotales, sopaCompletadas, sopaSegundos};
+}
+
+async function revisarArchivos(){
+  const out=$('rv-out');out.textContent='Revisando...';
+  const tam=async u=>{try{const r=await fetch(u,{method:'HEAD'});return r.ok?(+r.headers.get('content-length')||0):-1}catch(e){return -1}};
+  const fmtT=b=>b<0?'❌ falta':b===0?'⚠️ vacío':'✅ '+(b/1048576).toFixed(1)+' MB';
+  let h='<table class="dp-tab"><thead><tr><th>Animal</th><th>🧊 Modelo</th><th>🔊 Sonido</th><th>🖼️ Foto</th></tr></thead><tbody>',falta=0;
+  for(const k of keys){
+    const m=await resolverModelo(k),so=await buscarUrl('s',k,['sonido','sonidos'],EXTS),f=await buscarUrl('f',k,['fotos'],['webp','png','jpg','jpeg']);
+    const a=m?await tam(m):-1,b=so?await tam(so):-1,c=f?await tam(f):-1;
+    if(a<=0||b<=0||c<=0)falta++;
+    h+=`<tr><td>${animals[k].name}</td><td>${fmtT(a)}</td><td>${fmtT(b)}</td><td>${fmtT(c)}</td></tr>`;
+  }
+  out.innerHTML=(falta?`<p style="margin-bottom:8px;color:#B86200"><b>${falta} animal(es) con archivos faltantes o vacíos.</b></p>`:'<p style="margin-bottom:8px;color:#2B7A00"><b>¡Todo está completo!</b></p>')+h+'</tbody></table>';
+}
+
+const LOGO_EXT=['png','webp','jpg','jpeg'];
+function logoFallo(img){
+  const i=(+img.dataset.i||0)+1;img.dataset.i=i;
+  if(i<LOGO_EXT.length){img.src='fotos/logo.'+LOGO_EXT[i];return}
+  const d=document.createElement('div');d.textContent=img.dataset.emo||'🦉';
+  d.style.cssText='font-size:'+(img.dataset.size||'3rem')+';text-align:center';img.replaceWith(d);
+}
+function logoOk(img){const h=document.getElementById(img.dataset.h||'');if(h)h.style.display='none'}
+
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const DP_OPC={
+  barras:[['aprendidos','Animales aprendidos'],['tiempo','Tiempo total minutos'],['iv','Intentos por voz'],['ie','Intentos por escritura'],['quien','Aciertos en Quien soy'],['memo','Estrellas del memorama'],['sopa','Sopas de letras completadas'],['sopat','Tiempo en sopa de letras minutos'],['edad','Edad por perfil'],['animal','Tiempo por animal']],
+  circular:[['vozesc','Voz vs escritura'],['aprend','Aprendidos vs pendientes'],['acierto','Aciertos vs errores'],['juegos','Aciertos y completados por juego'],['sexo','Niñas vs niños y sin especificar']]
+};
+const DP_VACIO='<p style="color:#7a6a99">Aún no hay datos para mostrar.</p>';
+function svgBarras(items,unit){
+  if(!items.length||items.every(x=>!x.v))return DP_VACIO;
+  const max=Math.max(...items.map(x=>x.v)),H=28,W=300;
+  const filas=items.map((x,i)=>{const w=Math.max(2,Math.round(W*x.v/max)),y=i*H+4;
+    return `<text x="0" y="${y+14}" font-size="12" style="fill:var(--text)">${esc(x.l).slice(0,14)}</text><rect x="110" y="${y}" width="${w}" height="18" rx="5" style="fill:var(--primary)"/><text x="${116+w}" y="${y+14}" font-size="12" style="fill:var(--text)">${x.v}${unit}</text>`}).join('');
+  return `<svg viewBox="0 0 460 ${items.length*H+8}" style="width:100%;max-width:560px;height:auto" role="img" aria-label="Gráfica de barras">${filas}</svg>`;
+}
+function svgPie(sl){
+  const tot=sl.reduce((a,x)=>a+x.v,0);if(!tot)return DP_VACIO;
+  const col=['var(--primary)','var(--accent)','var(--alt)','#BDBDBD'];let a0=-Math.PI/2,paths='';
+  sl.forEach((x,i)=>{
+    if(!x.v)return;const a1=a0+2*Math.PI*x.v/tot,big=a1-a0>Math.PI?1:0;
+    paths+=x.v===tot?`<circle cx="100" cy="100" r="90" style="fill:${col[i]}"/>`
+      :`<path d="M100 100 L${100+90*Math.cos(a0)} ${100+90*Math.sin(a0)} A90 90 0 ${big} 1 ${100+90*Math.cos(a1)} ${100+90*Math.sin(a1)} Z" style="fill:${col[i]};stroke:#fff;stroke-width:2"/>`;
+    a0=a1;
+  });
+  const leyenda=sl.map((x,i)=>`<div style="display:flex;align-items:center;gap:8px"><span style="width:14px;height:14px;border-radius:4px;background:${col[i]};display:inline-block"></span>${esc(x.l)}: <b>${x.v}</b> (${Math.round(100*x.v/tot)}%)</div>`).join('');
+  return `<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><svg viewBox="0 0 200 200" style="width:180px;height:180px" role="img" aria-label="Gráfica circular">${paths}</svg><div style="display:flex;flex-direction:column;gap:6px;font-size:.95rem">${leyenda}</div></div>`;
+}
+function pintarPrev(){
+  const v=$('dp-vista').value,sel=$('dp-metrica'),cont=$('dp-cont');
+  if(sel.dataset.v!==v){sel.innerHTML=(DP_OPC[v]||[]).map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('');sel.dataset.v=v}
+  sel.style.display=v==='tabla'?'none':'inline-block';
+  const filas=ninos.map(n=>({n,t:resumen(n)}));
+  if(!filas.length){cont.innerHTML='<p>No hay niños registrados.</p>';return}
+  const m=sel.value,lab=(sel.options[sel.selectedIndex]||{text:''}).text;
+  $('dp-tit').textContent=v==='tabla'?'📋 Tabla de datos recolectados':(v==='barras'?'📊 ':'🥧 ')+'Gráfica de '+(lab?lab[0].toLowerCase()+lab.slice(1):'');
+  const tot={ap:0,s:0,iv:0,av:0,ie:0,ae:0,memoEstrellas:0,quienAciertosTotales:0,sopaCompletadas:0,sopaSegundos:0};
+  filas.forEach(x=>Object.keys(tot).forEach(k=>tot[k]+=x.t[k]||0));
+  if(v==='tabla'){
+    const fila=(nom,meta,t,b)=>`<tr${b?' style="font-weight:bold;background:var(--tint)"':''}><td>${nom}</td><td>${meta}</td><td>${t.ap}</td><td>${fmt(t.s)}</td><td>${t.iv}</td><td>${t.av}</td><td>${t.ie}</td><td>${t.ae}</td><td>${t.memoEstrellas}</td><td>${t.quienAciertosTotales}</td><td>${t.sopaCompletadas} (${fmt(t.sopaSegundos)})</td></tr>`;
+    cont.innerHTML=`<div style="max-height:280px;overflow:auto"><table class="dp-tab"><thead><tr><th>Nombre</th><th>Edad / Perfil</th><th>Animales</th><th>Tiempo</th><th>Voz: intentos</th><th>Voz: aciertos</th><th>Escritura: intentos</th><th>Escritura: aciertos</th><th>Memorama ⭐</th><th>¿Quién soy? aciertos</th><th>Sopa de letras</th></tr></thead><tbody>`
+      +filas.map(x=>{
+        const meta=[x.n.edad?x.n.edad+'a':'',x.n.sexo==='nina'?'👧':x.n.sexo==='nino'?'👦':'—'].filter(Boolean).join(' ');
+        return fila(esc(x.n.nombre),esc(meta||'—'),x.t);
+      }).join('')+(filas.length>1?fila('Total','—',tot,true):'')+'</tbody></table></div>';
+  }else if(v==='barras'){
+    if(m==='animal'){
+      cont.innerHTML=svgBarras(keys.filter(k=>prog[k]&&prog[k].segundos).map(k=>({l:animals[k].name,v:Math.round(prog[k].segundos/6)/10})).sort((a,b)=>b.v-a.v).slice(0,10),' min');
+    }else if(m==='edad'){
+      cont.innerHTML=svgBarras(filas.filter(x=>x.n.edad).map(x=>({l:x.n.nombre,v:x.n.edad})),' años');
+    }else{
+      const f={aprendidos:t=>t.ap,tiempo:t=>Math.round(t.s/6)/10,iv:t=>t.iv,ie:t=>t.ie,quien:t=>t.quienAciertosTotales,memo:t=>t.memoEstrellas,sopa:t=>t.sopaCompletadas,sopat:t=>Math.round(t.sopaSegundos/6)/10}[m]||(t=>0);
+      cont.innerHTML=svgBarras(filas.map(x=>({l:x.n.nombre,v:f(x.t)})),(m==='tiempo'||m==='sopat')?' min':'');
+    }
+  }else{
+    const sl={
+      vozesc:[{l:'Voz',v:tot.iv},{l:'Escritura',v:tot.ie}],
+      aprend:[{l:'Aprendidos',v:learned.size},{l:'Pendientes',v:keys.length-learned.size}],
+      acierto:[{l:'Aciertos',v:tot.av+tot.ae},{l:'Errores',v:Math.max(0,tot.iv+tot.ie-tot.av-tot.ae)}],
+      juegos:[{l:'Memorama ⭐',v:tot.memoEstrellas},{l:'¿Quién soy?',v:tot.quienAciertosTotales},{l:'Sopa de letras',v:tot.sopaCompletadas}],
+      sexo:[
+        {l:'Niñas',v:ninos.filter(x=>x.sexo==='nina').length},
+        {l:'Niños',v:ninos.filter(x=>x.sexo==='nino').length},
+        {l:'Sin especificar',v:ninos.filter(x=>!x.sexo||x.sexo==='no_especificado').length}
+      ]
+    }[m]||[];
+    cont.innerHTML=svgPie(sl);
+  }
+}
+
+function pintarDatos(){
+  guardarLocal();
+  const listEl = $('d-global-list');
+  if(!ninos.length){
+    listEl.innerHTML = '<p>No hay niños registrados en esta cuenta.</p>';
+    $('d-tab').innerHTML = '';
+    return;
+  }
+
+  listEl.innerHTML = ninos.map(n => {
+    const t = resumen(n);
+    const r = LS.g('nl_racha_'+n.id, {});
+    const esActivo = n.id === activo ? ' - Jugando ahora' : '';
+    const extra=[n.edad?`${n.edad} años`:'',n.sexo&&n.sexo!=='no_especificado'?etiquetaSexo(n.sexo):''].filter(Boolean).join(' · ');
+    return `
+      <div style="background:var(--tint);padding:12px;border-radius:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <div style="font-size:2.5rem">${n.avatar}</div>
+        <div style="flex:1;min-width:180px">
+          <b>${n.nombre}</b>${esActivo}${extra?` <small>(${extra})</small>`:''}<br>
+          <small>⭐ Animales: ${t.ap}/${keys.length} | ⏱️ Tiempo: ${fmt(t.s)} | 🎮 Memorama: ${t.memoEstrellas}⭐ | 🎧 Quien soy: ${t.quienAciertosTotales} aciertos | 🔤 Sopa: ${t.sopaCompletadas} (${fmt(t.sopaSegundos)})</small>
+        </div>
+        <button class="soft" style="padding:6px 12px;font-size:0.85rem;white-space:nowrap" onclick="descargarCSVPesonal('${n.id}')">📥 CSV Personal</button>
+      </div>
+    `;
+  }).join('');
+
+  const f=keys.filter(k=>prog[k]);
+  let h='<tr style="text-align:left;color:#7a6a99"><th>Animal actual</th><th>Tiempo</th><th>Voz</th><th>Escritura</th></tr>';
+  h+=f.map(k=>{const p=prog[k];return `<tr><td>${animals[k].name}${p.aprendida?' ⭐':''}</td><td>${fmt(p.segundos)}</td><td>${p.aciertos_voz||0}/${p.intentos_voz||0}</td><td>${p.aciertos_escritura||0}/${p.intentos_escritura||0}</td></tr>`}).join('')||'<tr><td colspan="4">Aún no hay datos de este niño.</td></tr>';
+  $('d-tab').innerHTML=h;
+  pintarPrev();
+}
+
+function descargarCSVGeneral(){
+  if(!ninos.length){alert('No hay perfiles para exportar.');return;}
+  let csv = 'ID,Nombre,Avatar,Edad,Sexo,Animales Aprendidos,Racha Dias,Tiempo Total Segundos,Memorama Niveles Completados,Memorama Estrellas Totales,Quien Soy Partidas,Quien Soy Aciertos Totales,Sopas Completadas,Sopa Tiempo Segundos\n';
+  ninos.forEach(n => {
+    const t = resumen(n);
+    const r = LS.g('nl_racha_'+n.id, {});
+    csv += `"${n.id}","${n.nombre}","${n.avatar}","${n.edad||''}","${n.sexo||'no_especificado'}",${t.ap},${r.n||0},${t.s},${t.memoNivelesJugados},${t.memoEstrellas},${t.quienPartidas},${t.quienAciertosTotales},${t.sopaCompletadas},${t.sopaSegundos}\n`;
+  });
+  descargarArchivoCSV(csv, 'neurolexi_general_perfiles.csv');
+}
+
+function descargarCSVPesonal(id){
+  const n = ninos.find(x => x.id === id);
+  if(!n) return;
+  const t = resumen(n);
+  const r = LS.g('nl_racha_'+n.id, {});
+  let csv = `Reporte de Progreso para ${n.nombre}\n`;
+  csv += `Avatar: ${n.avatar}\n`;
+  csv += `Edad: ${n.edad||'No indicada'}\n`;
+  csv += `Perfil: ${etiquetaSexo(n.sexo)}\n`;
+  csv += `Racha Actual: ${r.n||0} dias\n`;
+  csv += `Animales Aprendidos: ${t.ap} de 24\n`;
+  csv += `Tiempo Total: ${fmt(t.s)}\n`;
+  csv += `Juego Memorama - Niveles completados: ${t.memoNivelesJugados}, Estrellas: ${t.memoEstrellas}\n`;
+  csv += `Juego Quien Soy - Partidas: ${t.quienPartidas}, Aciertos: ${t.quienAciertosTotales}\n`;
+  csv += `Juego Sopa de Letras - Completadas: ${t.sopaCompletadas}, Tiempo: ${fmt(t.sopaSegundos)}\n\n`;
+
+  csv += 'Animal,Aprendido,Intentos Voz,Aciertos Voz,Intentos Escritura,Aciertos Escritura,Segundos\n';
+  keys.forEach(k => {
+    const p = n.prog && n.prog[k] ? n.prog[k] : {aprendida:false,intentos_voz:0,aciertos_voz:0,intentos_escritura:0,aciertos_escritura:0,segundos:0};
+    csv += `"${animals[k].name}",${p.aprendida ? 'Si' : 'No'},${p.intentos_voz||0},${p.aciertos_voz||0},${p.intentos_escritura||0},${p.aciertos_escritura||0},${p.segundos||0}\n`;
+  });
+  descargarArchivoCSV(csv, `neurolexi_perfil_${n.nombre.replace(/\s+/g,'_')}.csv`);
+}
+
+function descargarArchivoCSV(contenido, nombreArchivo){
+  const blob = new Blob([contenido], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nombreArchivo;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+let hist=[],aInt=0,aRep=0,aDet=[],aEnCurso=false,mEnCurso=false;
+function regHist(r){r.f=new Date().toISOString();hist.unshift(r);if(hist.length>50)hist.length=50;guardarLocal()}
+function cerrarMemo(fin){
+  if(!mEnCurso)return;mEnCurso=false;if(mMov===0)return;
+  regHist({t:'memo',nivel:mNivel,mov:mMov,err:Math.max(0,mMov-mPar),seg:Math.round((Date.now()-mT0)/1000),fin});
+}
+function cerrarAdivina(fin){if(!aEnCurso)return;aEnCurso=false;if(aDet.length)regHist({t:'quien',ok:aOk,fin,det:aDet})}
+function cerrarSopa(fin){
+  if(!spEnCurso)return;spEnCurso=false;
+  const seg=Math.max(1,Math.round((Date.now()-spT0)/1000));
+  if(fin||spFound.size>0)regHist({t:'sopa',ok:spFound.size,tot:spTargets.length,seg,fin});
+}
+
+const DATOS={
+elefante:"Los elefantes usan su trompa para beber, oler y saludar a otros elefantes.",
+leon:"Los leones viven en grupos llamados manadas y su rugido se puede oír a varios kilómetros.",
+jirafa:"La jirafa tiene una lengua oscura y muy larga para alcanzar las hojas.",
+gato:"Los gatos pueden dormir entre 12 y 16 horas al día.",
+lobo:"Los lobos se comunican con aullidos que se escuchan a varios kilómetros.",
+pandarojo:"El panda rojo usa su cola larga y peluda para abrigarse mientras duerme.",
+panda:"El panda gigante pasa muchas horas al día comiendo bambú.",
+mapache:"Los mapaches tienen manos muy hábiles y suelen mojar su comida en el agua.",
+aguila:"Las águilas tienen una vista muy poderosa.",
+perro:"Los perros tienen un olfato muy fino.",
+vaca:"Las vacas son animales sociales y tienen amigas favoritas.",
+caballo:"Los caballos pueden dormir de pie.",
+cerdo:"Los cerdos son muy inteligentes.",
+oveja:"Las ovejas pueden reconocer rostros.",
+pato:"Las plumas del pato tienen un aceite especial.",
+rana:"Las ranas pueden absorber agua por la piel.",
+tigre:"Cada tigre tiene un patrón de rayas único.",
+mono:"Muchos monos viven en grupos y se cuidan.",
+oso:"Algunos osos pasan el invierno durmiendo.",
+delfin:"Los delfines se comunican con silbidos y clics.",
+tortuga:"El caparazón de la tortuga es parte de su esqueleto.",
+pinguino:"Los pingüinos son excelentes nadadores.",
+cebra:"Cada cebra tiene un patrón de rayas diferente.",
+conejo:"Los dientes de los conejos nunca dejan de crecer."};
+function pintarDato(){
+  const dia=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5),k=keys[dia%keys.length];
+  $('h-dato').innerHTML=`<b>💡 ¿Sabías que...?</b><p style="margin:6px 0">${DATOS[k]}</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="soft" style="padding:8px" onclick="say(DATOS['${k}'],0.9)">🔊 Escuchar</button><button class="soft" style="padding:8px" onclick="verAnimal('${k}')">Ver ${animals[k].name} →</button></div>`;
+}
+function verAnimal(k){catActual=null;select(k);ir('s-tarjeta')}
+
+let aRonda=0,aOk=0,aObj=null,aErr=false,aBloq=false,aUsados=[];
+function iniciarAdivina(){cerrarAdivina(false);aRonda=0;aOk=0;aUsados=[];aDet=[];ir('s-adivina');siguienteAdivina()}
+function siguienteAdivina(){
+  if(aRonda>=5){finAdivina();return}
+  aRonda++;aErr=false;aBloq=false;aInt=0;aRep=0;aEnCurso=true;
+  const libres=keys.filter(k=>!aUsados.includes(k));aObj=libres[Math.floor(Math.random()*libres.length)];aUsados.push(aObj);
+  const ops=barajar([aObj,...barajar(keys.filter(k=>k!==aObj)).slice(0,2)]);
+  $('a-prog').textContent=`Ronda ${aRonda} de 5`;$('a-msg').textContent='Escucha el sonido y toca al animal';
+  const g=$('a-grid');g.innerHTML='';
+  ops.forEach(k=>{
+    const t=document.createElement('div');t.className='tile';t.dataset.k=k;
+    t.innerHTML='<div class="ph" style="height:100px;display:flex;align-items:center;justify-content:center"></div>';
+    mostrarFoto(t.firstChild,k,100);t.onclick=()=>elegirAdivina(t);g.appendChild(t);
+  });
+  setTimeout(()=>oirAdivina(true),400);
+}
+function oirAdivina(auto){
+  if(!auto&&aObj)aRep++;
+  const k=aObj;if(!k)return;
+  if(curAudio){try{curAudio.pause()}catch(e){}}
+  buscarUrl('s',k,['sonido','sonidos'],EXTS).then(u=>{
+    if(!u){$('a-msg').textContent=`Sonido no disponible. Pista: empieza con "${animals[k].syl[0]}"`;return}
+    const au=new Audio(u);curAudio=au;au.play().catch(()=>{});
+  });
+}
+function elegirAdivina(t){
+  if(aBloq||t.classList.contains('mal'))return;
+  if(t.dataset.k===aObj){
+    aBloq=true;if(!aErr)aOk++;aDet.push({k:aObj,i:aInt,r:aRep});t.style.outline='4px solid #2ED573';
+    $('a-msg').textContent=`¡Sí! Es ${animals[aObj].name}`;
+    confetti({particleCount:50,spread:60,origin:{y:.6}});
+    say(animals[aObj].name,0.9);
+    setTimeout(siguienteAdivina,1600);
+  }else{aErr=true;aInt++;t.classList.add('mal');t.style.opacity='.35';$('a-msg').textContent='¡Casi! Prueba otra vez'}
+}
+function finAdivina(){
+  aEnCurso=false;regHist({t:'quien',ok:aOk,fin:true,det:aDet});
+  const est=aOk>=5?3:aOk>=3?2:1,r=memo.q;
+  memo.q={est:Math.max(est,r?r.est:0)};guardarLocal();
+  $('a-grid').innerHTML='';$('a-prog').textContent='';
+  $('a-msg').innerHTML=`🏆 ¡Terminaste! Acertaste ${aOk} de 5 ${'⭐'.repeat(est)}<br><button class="soft" style="margin-top:8px" onclick="iniciarAdivina()">Jugar otra vez 🔁</button>`;
+  confetti({particleCount:100,spread:80,origin:{y:.6}});
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  const temaGuardado = localStorage.getItem('nl_tema') || '';
+  localStorage.removeItem('nl_custom_color');
+  if(temaGuardado&&temaGuardado!=='theme-arcoiris') {
+    document.body.classList.add(temaGuardado);
+  }
+  $('total').textContent=keys.length;
+  $('stars').textContent=learned.size;
+  buildSelector();
+  select('elefante');
+  ir('s-splash');
+});
+</script>
+</body>
+</html>
